@@ -524,17 +524,26 @@ private struct MonitorPowerCard: View {
             setDetailsPresented(false)
         }
         .popover(isPresented: $detailsPresented, arrowEdge: .trailing) {
-            MonitorPowerDetailPanel(
-                power: power,
-                history: history,
-                language: language,
-                reduceMotion: reduceMotion,
-                runtime: runtime,
-                powerModel: powerModel,
-                initialTab: popoverInitialTab,
-                onOpenApp: onOpenApp,
-                onClose: { setDetailsPresented(false) }
-            )
+            Group {
+                if let powerModel {
+                    ScreenPowerControlPanel(
+                        model: powerModel,
+                        onClose: { setDetailsPresented(false) }
+                    )
+                } else {
+                    MonitorPowerDetailPanel(
+                        power: power,
+                        history: history,
+                        language: language,
+                        reduceMotion: reduceMotion,
+                        runtime: runtime,
+                        powerModel: nil,
+                        initialTab: popoverInitialTab,
+                        onOpenApp: onOpenApp,
+                        onClose: { setDetailsPresented(false) }
+                    )
+                }
+            }
             .onAppear {
                 popoverCoordinator?.setPresented(true, id: popoverID)
             }
@@ -632,7 +641,9 @@ private struct MonitorPowerCard: View {
                 .foregroundStyle(accent)
                 .rotationEffect(detailsPresented ? .degrees(90) : .zero)
                 .animation(
-                    .easeInOut(duration: MonitorPowerFormat.detailAnimationSeconds),
+                    reduceMotion
+                        ? nil
+                        : .easeInOut(duration: MonitorPowerFormat.detailAnimationSeconds),
                     value: detailsPresented
                 )
         }
