@@ -15,6 +15,8 @@ pub enum HostView {
     Clipboard,
     /// Workspace entries.
     Workspace,
+    /// Unified Screen & Power controls opened from the Workbench Monitor card.
+    ScreenPower,
     /// Host and core settings.
     Settings,
 }

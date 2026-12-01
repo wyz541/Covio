@@ -65,6 +65,10 @@ Compose 先调用 `capability.request`。Rust 检查 host adapter 报告并返�
 
 `share_sheet` 和 `notification_activation` 在 Windows prototype 中保持不可用。UI 不显示未实现能力。
 
+Compose prototype 仍只覆盖 Devices、Pair、Send 和 Receive。
+Settings 信息架构与 Screen & Power 能力说明属于当前 egui 产品基线，不要求在 cutover 前复制到 Compose prototype。
+Cutover 时，Compose host 必须消费同一份 Settings 五分类、入口名称和搜索语义；不得建立第二套导航或独立共享文案。
+
 ## 6. 验证命令
 
 ```sh

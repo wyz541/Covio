@@ -4,6 +4,7 @@
 
 mod core_runtime;
 mod host_model;
+pub mod windows_ia;
 
 pub use core_runtime::{
     CORE_PROTOCOL_VERSION, CoreResponse, CoreRuntime, CoreRuntimeError, HostCoreError, HostSnapshot,
