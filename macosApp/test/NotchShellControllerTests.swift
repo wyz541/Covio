@@ -272,18 +272,21 @@ final class NotchShellControllerTests: XCTestCase {
         waitUntil("显式收起后应该回到 HIDDEN") { controller.state == .hidden }
     }
 
-    /// 面板出现时指针已经不在面板里，应该立刻收起，不留一个卡住的 Hub。
-    func testHubCollapsesWhenThePointerIsOutside() throws {
+    /// 快捷键和菜单栏等显式入口不移动指针，打开后不能因为指针在外就立刻收起。
+    func testExternalToggleStaysOpenWhileThePointerIsOutside() throws {
         let controller = try controllerWithPointerAway()
         controller.start()
         defer { controller.stop() }
 
-        controller.show()
-        // 面板出现后立刻自查指针位置，发现不在面板里就走 EXIT。
-        XCTAssertEqual(controller.state, .exit)
+        controller.toggle()
+        waitUntil("显式打开后应该进入 OPEN") { controller.state == .open }
 
-        waitUntil("收起后应该回到 HIDDEN") { controller.state == .hidden }
-        XCTAssertFalse(controller.isHubPanelOnScreen)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.7))
+        XCTAssertEqual(controller.state, .open)
+        XCTAssertTrue(controller.isHubPanelOnScreen)
+
+        controller.toggle()
+        waitUntil("再次切换后应该回到 HIDDEN") { controller.state == .hidden }
     }
 
     // MARK: - 面板几何
