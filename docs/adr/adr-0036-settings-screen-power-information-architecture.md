@@ -84,7 +84,7 @@ ADR-0025 已决定：开盖状态由 Power 管理，合盖状态由 Screen 管�
 | 项目 | 状态 | 确认方法 |
 | --- | --- | --- |
 | 「屏幕与电源」内部采用分段导航还是单页分组 | 单页分组 | #785 以“当前状态、开盖时、合盖时”纵向分组交付。 |
-| Windows 能力覆盖的最终白名单 | pending | 由 #788 记录并验证 |
+| Windows 能力覆盖的最终白名单 | 已记录 | #788：General、Workbench、Clipboard、Updates & About 使用现有 egui 能力；Assistant 与 Screen & Power 显示禁用态和原因；硬件专属能力隐藏。 |
 
 ## 参考
 

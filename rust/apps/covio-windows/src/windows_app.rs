@@ -17,6 +17,11 @@ use covio_platform::{
     ScreenshotDirectory, StartupRegistration, StartupSpec, WindowsAppDataDirectory,
     WindowsPlatformAdapters,
 };
+use covio_windows::windows_ia::{
+    SCREEN_POWER_SEARCH_TERMS, SETTINGS_SECTIONS, SettingsSection, contract_copy,
+    screen_power_section_titles, settings_section_from_value, settings_section_matches,
+    workbench_item_matches,
+};
 use covio_windows::{
     CloseDisposition, CoreRuntime, HostModel, HostSnapshot, HostStatus, HostView, ThemePreference,
     WindowsDataPaths, now_epoch_seconds,
@@ -43,45 +48,6 @@ const ISOLATED_INSTANCE_NAME: &str = "Local\\com.wyz.covio.windows.isolated";
 const SINGLE_INSTANCE_SMOKE_NAME: &str = "Local\\com.wyz.covio.windows.single-instance-smoke";
 const RELEASES_URL: &str = "https://github.com/wyz541/kmp-Covio/releases";
 const HUB_TOGGLE_SHORTCUT: &str = "Ctrl+Alt+T";
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SettingsSection {
-    Overview,
-    Appearance,
-    Triggers,
-    Capabilities,
-    Updates,
-}
-
-impl SettingsSection {
-    fn summary(self) -> &'static str {
-        match self {
-            Self::Overview => "General behavior and startup",
-            Self::Appearance => "Theme and motion",
-            Self::Triggers => "Workbench entry points",
-            Self::Capabilities => "Windows adapter status",
-            Self::Updates => "Release and update status",
-        }
-    }
-
-    fn search_terms(self) -> &'static str {
-        match self {
-            Self::Overview => "covio enabled launch login clipboard notifications updates status",
-            Self::Appearance => "theme light dark system motion",
-            Self::Triggers => "workbench top edge shortcut tray pointer 180",
-            Self::Capabilities => "credential manager clipboard screenshot sleep adapter",
-            Self::Updates => "release update check version",
-        }
-    }
-}
-
-const SETTINGS_SECTIONS: [(SettingsSection, &str); 5] = [
-    (SettingsSection::Overview, "Overview"),
-    (SettingsSection::Appearance, "Appearance"),
-    (SettingsSection::Triggers, "Triggers"),
-    (SettingsSection::Capabilities, "Capabilities"),
-    (SettingsSection::Updates, "Updates"),
-];
-
 const WORKBENCH_TABS: [(HostView, &str); 3] = [
     (HostView::Shelf, "Shelf"),
     (HostView::Clipboard, "Clipboard"),
@@ -297,9 +263,7 @@ impl CovioWindowsApp {
             ui_settings_path,
             ui_settings_error,
             draft_config: None,
-            settings_section: options
-                .settings_section
-                .unwrap_or(SettingsSection::Overview),
+            settings_section: options.settings_section.unwrap_or(SettingsSection::General),
             needs_refresh: true,
             auto_exit_frames: options.auto_exit_frames,
             screenshot_path: options.screenshot_path,
@@ -879,6 +843,7 @@ impl CovioWindowsApp {
                                 HostView::Shelf => self.shelf_view(ui),
                                 HostView::Clipboard => self.clipboard_view(ui),
                                 HostView::Workspace => self.workspace_view(ui),
+                                HostView::ScreenPower => self.screen_power_view(ui),
                                 HostView::Settings => {}
                             }
                         });
@@ -939,36 +904,17 @@ impl CovioWindowsApp {
         };
 
         let cards = home_bento_cards(&snapshot);
-        let query = self.workbench_search.trim().to_lowercase();
-        if query.is_empty() {
-            bento_grid(ui, theme, &cards);
-        } else {
-            let matches: Vec<&BentoCard> = cards
-                .iter()
-                .filter(|card| {
-                    card.title.to_lowercase().contains(&query)
-                        || card.detail.to_lowercase().contains(&query)
-                })
-                .collect();
-            if matches.is_empty() {
-                empty_state(
-                    ui,
-                    theme,
-                    "No results",
-                    "No Workbench card matches the search.",
-                    |_ui| {},
-                );
-            } else {
-                for card in matches {
-                    let width = ui.available_width();
-                    let (rect, _) = ui.allocate_exact_size(
-                        egui::Vec2::new(width, BENTO_ROW_HEIGHT),
-                        egui::Sense::hover(),
-                    );
-                    draw_bento_card(ui, theme, rect, card);
-                    ui.add_space(BENTO_GAP);
-                }
-            }
+        let matches = matching_workbench_cards(&cards, &self.workbench_search);
+        if matches.is_empty() {
+            empty_state(
+                ui,
+                theme,
+                "No results",
+                "No Workbench card matches the search.",
+                |_ui| {},
+            );
+        } else if let Some(destination) = bento_grid(ui, theme, &matches) {
+            self.model.select_view(destination);
         }
 
         if let Some(error) = &self.tray_error {
@@ -978,6 +924,37 @@ impl CovioWindowsApp {
             });
         }
     }
+    fn screen_power_view(&mut self, ui: &mut egui::Ui) {
+        let theme = self.covio_theme();
+        ui.heading(
+            egui::RichText::new(contract_copy("copy/screen-power/title")).color(theme.text_primary),
+        );
+        ui.label(
+            egui::RichText::new(contract_copy("copy/screen-power/summary"))
+                .size(11.0)
+                .color(theme.text_secondary),
+        );
+        ui.add_space(12.0);
+
+        let power_available = self
+            .adapters
+            .capabilities
+            .status(covio_platform::CapabilityKind::Power)
+            .available;
+        let unavailable_reason = if power_available {
+            "The Windows adapter reports power access, but this egui host does not expose live screen and power controls yet."
+        } else {
+            "Windows does not provide Covio with the macOS sleep, lid, and display controls used by this surface."
+        };
+
+        for title in screen_power_section_titles() {
+            settings_group_title(ui, theme, title);
+            settings_group(ui, theme, |ui| {
+                settings_unavailable_row(ui, theme, title, unavailable_reason);
+            });
+        }
+    }
+
     fn shelf_view(&mut self, ui: &mut egui::Ui) {
         let theme = self.covio_theme();
         ui.heading("Screenshot shelf");
@@ -1243,350 +1220,417 @@ impl CovioWindowsApp {
             .take()
             .unwrap_or_else(|| AppConfig::from_json_value(&snapshot.config));
         let mut config_changed = false;
+        let available = ui.available_size();
 
-        ui.allocate_ui_with_layout(
-            egui::Vec2::new(ui.available_width(), SETTINGS_TOOLBAR_HEIGHT),
-            egui::Layout::left_to_right(egui::Align::Center),
-            |ui| {
-                ui.add_space(16.0);
-                if settings_back_button(ui, theme).clicked() {
-                    self.settings_search.clear();
-                    self.model.show_home();
-                }
-                ui.add_space(8.0);
-                for (section, label) in SETTINGS_SECTIONS {
-                    if settings_tab_button(
-                        ui,
-                        theme,
-                        section,
-                        label,
-                        self.settings_section == section,
-                    )
-                    .clicked()
-                    {
-                        self.settings_section = section;
-                        self.settings_search.clear();
-                    }
-                    ui.add_space(4.0);
-                }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.add_space(16.0);
-                    settings_search_field(ui, theme, &mut self.settings_search);
-                });
-            },
-        );
-        ui.separator();
-
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                ui.add_space(32.0);
-                with_settings_content_width(ui, |ui| {
-                    if !self.settings_search.trim().is_empty() {
-                        settings_group_title(ui, theme, "Search Results");
-                        let query = self.settings_search.trim().to_lowercase();
-                        let matches: Vec<(SettingsSection, &str)> = SETTINGS_SECTIONS
-                            .iter()
-                            .copied()
-                            .filter(|(section, label)| {
-                                settings_section_matches(*section, label, &query)
-                            })
-                            .collect();
-                        if matches.is_empty() {
-                            settings_group(ui, theme, |ui| {
-                                settings_label_row(ui, theme, "No settings match this search.");
+        ui.horizontal_top(|ui| {
+            egui::Frame::new()
+                .fill(theme.surface_muted)
+                .show(ui, |ui| {
+                    ui.allocate_ui_with_layout(
+                        egui::Vec2::new(HUB_SEARCH_WIDTH, available.y),
+                        egui::Layout::top_down(egui::Align::Min),
+                        |ui| {
+                            ui.add_space(12.0);
+                            ui.horizontal(|ui| {
+                                if settings_back_button(ui, theme).clicked() {
+                                    self.settings_search.clear();
+                                    self.model.show_home();
+                                }
+                                ui.label(
+                                    egui::RichText::new(contract_copy(
+                                        "copy/hub/tab/settings",
+                                    ))
+                                    .size(15.0)
+                                    .strong()
+                                    .color(theme.text_primary),
+                                );
                             });
-                        } else {
-                            settings_group(ui, theme, |ui| {
-                                for (index, (section, label)) in matches.iter().enumerate() {
-                                    if index > 0 {
-                                        settings_divider(ui, theme);
+                            ui.add_space(8.0);
+                            for section in SETTINGS_SECTIONS {
+                                if settings_sidebar_button(
+                                    ui,
+                                    theme,
+                                    section,
+                                    self.settings_section == section,
+                                )
+                                .clicked()
+                                {
+                                    self.settings_section = section;
+                                    self.settings_search.clear();
+                                }
+                                ui.add_space(2.0);
+                            }
+                        },
+                    );
+                });
+
+            ui.separator();
+
+            ui.allocate_ui_with_layout(
+                egui::Vec2::new(ui.available_width(), available.y),
+                egui::Layout::top_down(egui::Align::Min),
+                |ui| {
+                    ui.allocate_ui_with_layout(
+                        egui::Vec2::new(ui.available_width(), SETTINGS_TOOLBAR_HEIGHT),
+                        egui::Layout::right_to_left(egui::Align::Center),
+                        |ui| {
+                            ui.add_space(16.0);
+                            settings_search_field(ui, theme, &mut self.settings_search);
+                        },
+                    );
+                    ui.separator();
+
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            ui.add_space(24.0);
+                            with_settings_content_width(ui, |ui| {
+                                settings_page_header(ui, theme, self.settings_section);
+
+                                if !self.settings_search.trim().is_empty() {
+                                    settings_group_title(
+                                        ui,
+                                        theme,
+                                        contract_copy("copy/nav/search-results"),
+                                    );
+                                    let matches: Vec<SettingsSection> = SETTINGS_SECTIONS
+                                        .iter()
+                                        .copied()
+                                        .filter(|section| {
+                                            settings_section_matches(
+                                                *section,
+                                                &self.settings_search,
+                                            )
+                                        })
+                                        .collect();
+                                    if matches.is_empty() {
+                                        settings_group(ui, theme, |ui| {
+                                            settings_label_row(
+                                                ui,
+                                                theme,
+                                                contract_copy("copy/nav/search-empty"),
+                                            );
+                                        });
+                                    } else {
+                                        settings_group(ui, theme, |ui| {
+                                            for (index, section) in matches.iter().enumerate() {
+                                                if index > 0 {
+                                                    settings_divider(ui, theme);
+                                                }
+                                                if settings_search_result_row(
+                                                    ui, theme, *section,
+                                                )
+                                                .clicked()
+                                                {
+                                                    self.settings_section = *section;
+                                                    self.settings_search.clear();
+                                                }
+                                            }
+                                        });
                                     }
-                                    if settings_search_result_row(ui, theme, *section, label).clicked()
-                                    {
-                                        self.settings_section = *section;
-                                        self.settings_search.clear();
+                                } else {
+                                    match self.settings_section {
+                                        SettingsSection::General => {
+                                            settings_group(ui, theme, |ui| {
+                                                if let Some(theme_preference) = settings_theme_row(
+                                                    ui,
+                                                    theme,
+                                                    self.model.theme(),
+                                                ) {
+                                                    self.model.set_theme(theme_preference);
+                                                }
+                                                settings_divider(ui, theme);
+                                                let mut reduced_motion =
+                                                    self.model.reduced_motion();
+                                                if settings_toggle_row(
+                                                    ui,
+                                                    theme,
+                                                    "Reduce motion",
+                                                    "reduce-motion",
+                                                    &mut reduced_motion,
+                                                ) {
+                                                    self.model
+                                                        .set_reduced_motion(reduced_motion);
+                                                }
+                                                settings_divider(ui, theme);
+                                                config_changed |= settings_toggle_row(
+                                                    ui,
+                                                    theme,
+                                                    contract_copy("copy/general/launch-at-login"),
+                                                    "launch-at-login",
+                                                    &mut draft.launch_at_login,
+                                                );
+                                                settings_divider(ui, theme);
+                                                config_changed |= settings_toggle_row(
+                                                    ui,
+                                                    theme,
+                                                    contract_copy("copy/general/notifications"),
+                                                    "show-notifications",
+                                                    &mut draft.notifications_enabled,
+                                                );
+                                            });
+                                        }
+                                        SettingsSection::Workbench => {
+                                            settings_group_title(
+                                                ui,
+                                                theme,
+                                                contract_copy("copy/general/section/triggers"),
+                                            );
+                                            settings_group(ui, theme, |ui| {
+                                                config_changed |= settings_toggle_row(
+                                                    ui,
+                                                    theme,
+                                                    "Covio enabled",
+                                                    "covio-enabled",
+                                                    &mut draft.enabled,
+                                                );
+                                                settings_divider(ui, theme);
+                                                let mut top_edge_enabled =
+                                                    self.top_edge_monitor.is_enabled();
+                                                if settings_toggle_row(
+                                                    ui,
+                                                    theme,
+                                                    contract_copy(
+                                                        "copy/general/trigger/top-edge",
+                                                    ),
+                                                    "top-edge-trigger",
+                                                    &mut top_edge_enabled,
+                                                ) {
+                                                    self.set_top_edge_enabled(top_edge_enabled);
+                                                }
+                                                settings_divider(ui, theme);
+                                                settings_description_row(
+                                                    ui,
+                                                    theme,
+                                                    "Hold the pointer at the top of any display for 180 ms.",
+                                                );
+                                                if let Some(error) = &self.ui_settings_error {
+                                                    settings_warning_row(
+                                                        ui,
+                                                        theme,
+                                                        &format!(
+                                                            "Cannot save the Windows UI setting: {error}"
+                                                        ),
+                                                    );
+                                                }
+                                                if let Some(error) =
+                                                    &self.top_edge_runtime_error
+                                                {
+                                                    settings_warning_row(
+                                                        ui,
+                                                        theme,
+                                                        &format!(
+                                                            "Top-edge trigger is unavailable: {error}"
+                                                        ),
+                                                    );
+                                                }
+                                            });
+
+                                            settings_group_title(
+                                                ui,
+                                                theme,
+                                                contract_copy("copy/general/trigger/shortcut"),
+                                            );
+                                            settings_group(ui, theme, |ui| {
+                                                settings_status_row(
+                                                    ui,
+                                                    theme,
+                                                    contract_copy(
+                                                        "copy/general/trigger/shortcut",
+                                                    ),
+                                                    HUB_TOGGLE_SHORTCUT,
+                                                    if self.global_hotkey_error.is_some() {
+                                                        theme.warning
+                                                    } else {
+                                                        theme.success
+                                                    },
+                                                );
+                                                if let Some(error) = &self.global_hotkey_error {
+                                                    settings_warning_row(ui, theme, error);
+                                                }
+                                                settings_divider(ui, theme);
+                                                settings_unavailable_row(
+                                                    ui,
+                                                    theme,
+                                                    contract_copy(
+                                                        "copy/general/trigger/gesture",
+                                                    ),
+                                                    "Trackpad gestures are unavailable in the Windows egui host.",
+                                                );
+                                            });
+
+                                            settings_group_title(ui, theme, "Tray");
+                                            settings_group(ui, theme, |ui| {
+                                                settings_description_row(
+                                                    ui,
+                                                    theme,
+                                                    "Left click toggles the window. Right click opens commands.",
+                                                );
+                                                if self.tray.is_none() {
+                                                    settings_warning_row(
+                                                        ui,
+                                                        theme,
+                                                        self.tray_error.as_deref().unwrap_or(
+                                                            "Windows tray is unavailable.",
+                                                        ),
+                                                    );
+                                                }
+                                            });
+                                        }
+                                        SettingsSection::Clipboard => {
+                                            settings_group_title(
+                                                ui,
+                                                theme,
+                                                self.settings_section.page_title(),
+                                            );
+                                            settings_group(ui, theme, |ui| {
+                                                config_changed |= settings_toggle_row(
+                                                    ui,
+                                                    theme,
+                                                    contract_copy(
+                                                        "copy/clipboard/settings/enabled",
+                                                    ),
+                                                    "capture-clipboard",
+                                                    &mut draft.clipboard_enabled,
+                                                );
+                                                settings_divider(ui, theme);
+                                                settings_capability_row(
+                                                    ui,
+                                                    theme,
+                                                    "Clipboard adapter",
+                                                    self.adapters
+                                                        .capabilities
+                                                        .status(
+                                                            covio_platform::CapabilityKind::Clipboard,
+                                                        )
+                                                        .available,
+                                                );
+                                                settings_divider(ui, theme);
+                                                settings_unavailable_row(
+                                                    ui,
+                                                    theme,
+                                                    contract_copy(
+                                                        "copy/clipboard/settings/hot-keys",
+                                                    ),
+                                                    "Clipboard shortcuts are not available in the Windows egui host.",
+                                                );
+                                            });
+                                        }
+                                        SettingsSection::Assistant => {
+                                            settings_group_title(
+                                                ui,
+                                                theme,
+                                                self.settings_section.page_title(),
+                                            );
+                                            settings_group(ui, theme, |ui| {
+                                                settings_unavailable_row(
+                                                    ui,
+                                                    theme,
+                                                    contract_copy("copy/hub/tab/agent"),
+                                                    "The local agent is not available in the Windows egui host.",
+                                                );
+                                                settings_divider(ui, theme);
+                                                settings_unavailable_row(
+                                                    ui,
+                                                    theme,
+                                                    contract_copy(
+                                                        "copy/general/local-model/title",
+                                                    ),
+                                                    "Local model setup is not available on Windows.",
+                                                );
+                                                settings_divider(ui, theme);
+                                                settings_unavailable_row(
+                                                    ui,
+                                                    theme,
+                                                    contract_copy(
+                                                        "copy/general/external-agent/title",
+                                                    ),
+                                                    "The external Agent service is not available on Windows.",
+                                                );
+                                            });
+                                        }
+                                        SettingsSection::UpdatesAbout => {
+                                            settings_group_title(
+                                                ui,
+                                                theme,
+                                                contract_copy("copy/general/section/updates"),
+                                            );
+                                            settings_group(ui, theme, |ui| {
+                                                config_changed |= settings_toggle_row(
+                                                    ui,
+                                                    theme,
+                                                    "Automatically check for updates",
+                                                    "automatic-update-check",
+                                                    &mut draft.update_check_enabled,
+                                                );
+                                                settings_divider(ui, theme);
+                                                settings_value_row(
+                                                    ui,
+                                                    theme,
+                                                    contract_copy("copy/general/version/title"),
+                                                    CURRENT_VERSION,
+                                                );
+                                                settings_divider(ui, theme);
+                                                settings_value_row(
+                                                    ui,
+                                                    theme,
+                                                    contract_copy("copy/general/update/status"),
+                                                    if covio_core::should_check(
+                                                        &draft,
+                                                        now_epoch_seconds(),
+                                                    ) {
+                                                        "Due"
+                                                    } else if draft.update_check_enabled {
+                                                        "Not due"
+                                                    } else {
+                                                        "Disabled"
+                                                    },
+                                                );
+                                            });
+
+                                            settings_group_title(ui, theme, "Release");
+                                            settings_group(ui, theme, |ui| {
+                                                settings_action_row(ui, |ui| {
+                                                    if ui.add(
+                                                        theme.secondary_button("Open releases"),
+                                                    ).clicked()
+                                                    {
+                                                        self.open_releases();
+                                                    }
+                                                });
+                                            });
+
+                                            settings_group_title(
+                                                ui,
+                                                theme,
+                                                contract_copy(
+                                                    "copy/general/section/diagnostics",
+                                                ),
+                                            );
+                                            settings_group(ui, theme, |ui| {
+                                                settings_unavailable_row(
+                                                    ui,
+                                                    theme,
+                                                    contract_copy("copy/hub/log/view"),
+                                                    "Log export is not available in the Windows egui host.",
+                                                );
+                                                settings_divider(ui, theme);
+                                                settings_unavailable_row(
+                                                    ui,
+                                                    theme,
+                                                    contract_copy("copy/general/clear-config"),
+                                                    "Reset actions are not available in the Windows egui host.",
+                                                );
+                                            });
+                                        }
                                     }
                                 }
                             });
-                        }
-                    } else {
-                        match self.settings_section {
-                            SettingsSection::Overview => {
-                                settings_group_title(ui, theme, "Behavior");
-                                settings_group(ui, theme, |ui| {
-                                    config_changed |= settings_toggle_row(
-                                        ui,
-                                        theme,
-                                        "Covio enabled",
-                                        "covio-enabled",
-                                        &mut draft.enabled,
-                                    );
-                                    settings_divider(ui, theme);
-                                    config_changed |= settings_toggle_row(
-                                        ui,
-                                        theme,
-                                        "Launch at login",
-                                        "launch-at-login",
-                                        &mut draft.launch_at_login,
-                                    );
-                                    settings_divider(ui, theme);
-                                    config_changed |= settings_toggle_row(
-                                        ui,
-                                        theme,
-                                        "Capture clipboard history",
-                                        "capture-clipboard",
-                                        &mut draft.clipboard_enabled,
-                                    );
-                                    settings_divider(ui, theme);
-                                    config_changed |= settings_toggle_row(
-                                        ui,
-                                        theme,
-                                        "Show notifications",
-                                        "show-notifications",
-                                        &mut draft.notifications_enabled,
-                                    );
-                                    settings_divider(ui, theme);
-                                    config_changed |= settings_toggle_row(
-                                        ui,
-                                        theme,
-                                        "Check for updates",
-                                        "check-for-updates",
-                                        &mut draft.update_check_enabled,
-                                    );
-                                });
-
-                                settings_group_title(ui, theme, "Status");
-                                settings_group(ui, theme, |ui| {
-                                    settings_value_row(
-                                        ui,
-                                        theme,
-                                        "Core",
-                                        status_text(self.model.status()),
-                                    );
-                                    settings_divider(ui, theme);
-                                    settings_value_row(
-                                        ui,
-                                        theme,
-                                        "Screenshots",
-                                        &count_label(
-                                            snapshot.shelf_item_count,
-                                            "item",
-                                            "items",
-                                        ),
-                                    );
-                                    settings_divider(ui, theme);
-                                    settings_value_row(
-                                        ui,
-                                        theme,
-                                        "Clipboard",
-                                        &count_label(
-                                            snapshot.clipboard_item_count,
-                                            "item",
-                                            "items",
-                                        ),
-                                    );
-                                    settings_divider(ui, theme);
-                                    settings_value_row(
-                                        ui,
-                                        theme,
-                                        "Workspace",
-                                        &count_label(
-                                            snapshot.workspace_entry_count,
-                                            "entry",
-                                            "entries",
-                                        ),
-                                    );
-                                });
-                            }
-                            SettingsSection::Appearance => {
-                                settings_group_title(ui, theme, "Appearance");
-                                settings_group(ui, theme, |ui| {
-                                    if let Some(theme_preference) =
-                                        settings_theme_row(ui, theme, self.model.theme())
-                                    {
-                                        self.model.set_theme(theme_preference);
-                                    }
-                                    settings_divider(ui, theme);
-                                    let mut reduced_motion = self.model.reduced_motion();
-                                    if settings_toggle_row(
-                                        ui,
-                                        theme,
-                                        "Reduce motion",
-                                        "reduce-motion",
-                                        &mut reduced_motion,
-                                    ) {
-                                        self.model.set_reduced_motion(reduced_motion);
-                                    }
-                                });
-                            }
-                            SettingsSection::Triggers => {
-                                settings_group_title(ui, theme, "Workbench");
-                                settings_group(ui, theme, |ui| {
-                                    let mut top_edge_enabled = self.top_edge_monitor.is_enabled();
-                                    if settings_toggle_row(
-                                        ui,
-                                        theme,
-                                        "Show Workbench at the top edge",
-                                        "top-edge-trigger",
-                                        &mut top_edge_enabled,
-                                    ) {
-                                        self.set_top_edge_enabled(top_edge_enabled);
-                                    }
-                                    settings_divider(ui, theme);
-                                    settings_description_row(
-                                        ui,
-                                        theme,
-                                        "Hold the pointer at the top of any display for 180 ms.",
-                                    );
-                                    if let Some(error) = &self.ui_settings_error {
-                                        settings_warning_row(
-                                            ui,
-                                            theme,
-                                            &format!(
-                                                "Cannot save the Windows UI setting: {error}"
-                                            ),
-                                        );
-                                    }
-                                    if let Some(error) = &self.top_edge_runtime_error {
-                                        settings_warning_row(
-                                            ui,
-                                            theme,
-                                            &format!("Top-edge trigger is unavailable: {error}"),
-                                        );
-                                    }
-                                });
-
-                                settings_group_title(ui, theme, "Shortcut");
-                                settings_group(ui, theme, |ui| {
-                                    settings_status_row(
-                                        ui,
-                                        theme,
-                                        "Global shortcut",
-                                        HUB_TOGGLE_SHORTCUT,
-                                        if self.global_hotkey_error.is_some() {
-                                            theme.warning
-                                        } else {
-                                            theme.success
-                                        },
-                                    );
-                                    if let Some(error) = &self.global_hotkey_error {
-                                        settings_warning_row(ui, theme, error);
-                                    }
-                                });
-
-                                settings_group_title(ui, theme, "Tray");
-                                settings_group(ui, theme, |ui| {
-                                    settings_description_row(
-                                        ui,
-                                        theme,
-                                        "Left click toggles the window. Right click opens commands.",
-                                    );
-                                    settings_divider(ui, theme);
-                                    settings_description_row(
-                                        ui,
-                                        theme,
-                                        "The macOS two-finger gesture is unavailable to egui.",
-                                    );
-                                });
-                            }
-                            SettingsSection::Capabilities => {
-                                settings_group_title(ui, theme, "Windows capabilities");
-                                settings_group(ui, theme, |ui| {
-                                    settings_capability_row(
-                                        ui,
-                                        theme,
-                                        "Credential Manager",
-                                        self.adapters
-                                            .capabilities
-                                            .status(
-                                                covio_platform::CapabilityKind::SecureStorage,
-                                            )
-                                            .available,
-                                    );
-                                    settings_divider(ui, theme);
-                                    settings_capability_row(
-                                        ui,
-                                        theme,
-                                        "Clipboard",
-                                        self.adapters
-                                            .capabilities
-                                            .status(covio_platform::CapabilityKind::Clipboard)
-                                            .available,
-                                    );
-                                    settings_divider(ui, theme);
-                                    settings_capability_row(
-                                        ui,
-                                        theme,
-                                        "Screenshot directory",
-                                        self.screenshot_directory.is_some(),
-                                    );
-                                    settings_divider(ui, theme);
-                                    settings_capability_row(
-                                        ui,
-                                        theme,
-                                        "Sleep and lid control",
-                                        self.adapters
-                                            .capabilities
-                                            .status(covio_platform::CapabilityKind::Power)
-                                            .available,
-                                    );
-                                });
-                            }
-                            SettingsSection::Updates => {
-                                settings_group_title(ui, theme, "Updates");
-                                settings_group(ui, theme, |ui| {
-                                    config_changed |= settings_toggle_row(
-                                        ui,
-                                        theme,
-                                        "Automatically check for updates",
-                                        "automatic-update-check",
-                                        &mut draft.update_check_enabled,
-                                    );
-                                    settings_divider(ui, theme);
-                                    settings_value_row(ui, theme, "Installed release", CURRENT_VERSION);
-                                    settings_divider(ui, theme);
-                                    settings_value_row(
-                                        ui,
-                                        theme,
-                                        "Check status",
-                                        if covio_core::should_check(&draft, now_epoch_seconds()) {
-                                            "Due"
-                                        } else if draft.update_check_enabled {
-                                            "Not due"
-                                        } else {
-                                            "Disabled"
-                                        },
-                                    );
-                                });
-                                settings_group_title(ui, theme, "Release");
-                                settings_group(ui, theme, |ui| {
-                                    settings_action_row(ui, |ui| {
-                                        if ui.add(theme.secondary_button("Open releases")).clicked()
-                                        {
-                                            self.open_releases();
-                                        }
-                                    });
-                                });
-                            }
-                        }
-                    }
-
-                    if self.tray.is_none() {
-                        ui.add_space(20.0);
-                        settings_group(ui, theme, |ui| {
-                            settings_warning_row(
-                                ui,
-                                theme,
-                                self.tray_error
-                                    .as_deref()
-                                    .unwrap_or("Windows tray is unavailable."),
-                            );
+                            ui.add_space(40.0);
                         });
-                    }
-                });
-                ui.add_space(40.0);
-            });
+                },
+            );
+        });
 
         if config_changed {
             self.draft_config = Some(draft.clone());
@@ -1595,6 +1639,7 @@ impl CovioWindowsApp {
             self.draft_config = Some(draft);
         }
     }
+
     fn render_status(&self, ui: &mut egui::Ui) {
         let theme = self.covio_theme();
         match self.model.status() {
@@ -1778,58 +1823,54 @@ fn status_badge(ui: &mut egui::Ui, theme: CovioTheme, label: &str, color: egui::
 
 fn settings_back_button(ui: &mut egui::Ui, theme: CovioTheme) -> egui::Response {
     ui.add_sized(
-        egui::Vec2::new(28.0, 28.0),
+        egui::Vec2::new(HUB_HOME_WIDTH, HUB_NAV_HEIGHT),
         egui::Button::new(
-            egui::RichText::new("‹")
-                .size(20.0)
+            egui::RichText::new(format!("‹ {}", contract_copy("copy/hub/action/back")))
+                .size(11.0)
                 .color(theme.text_secondary),
         )
         .fill(egui::Color32::TRANSPARENT)
         .stroke(egui::Stroke::NONE)
-        .corner_radius(egui::CornerRadius::same(14)),
+        .corner_radius(egui::CornerRadius::same(8)),
     )
 }
 
-fn settings_tab_button(
+fn settings_sidebar_button(
     ui: &mut egui::Ui,
     theme: CovioTheme,
     section: SettingsSection,
-    label: &str,
     selected: bool,
 ) -> egui::Response {
-    let (rect, response) =
-        ui.allocate_exact_size(egui::Vec2::new(68.0, 44.0), egui::Sense::click());
-    let accent_alpha = if selected {
-        36
+    let (rect, response) = ui.allocate_exact_size(
+        egui::Vec2::new(ui.available_width(), SETTINGS_ROW_HEIGHT),
+        egui::Sense::click(),
+    );
+    let [accent_red, accent_green, accent_blue, _] = theme.accent.to_array();
+    let fill = if selected {
+        egui::Color32::from_rgba_unmultiplied(accent_red, accent_green, accent_blue, 36)
     } else if response.hovered() {
-        18
+        theme.surface_hover
     } else {
-        0
+        egui::Color32::TRANSPARENT
     };
-    if accent_alpha > 0 {
-        let [r, g, b, _] = theme.accent.to_array();
-        ui.painter().rect_filled(
-            rect,
-            egui::CornerRadius::same(12),
-            egui::Color32::from_rgba_unmultiplied(r, g, b, accent_alpha),
-        );
-    }
+    ui.painter()
+        .rect_filled(rect, egui::CornerRadius::same(8), fill);
     let color = if selected {
-        theme.accent
+        theme.text_primary
     } else {
         theme.text_secondary
     };
     paint_settings_icon(
         ui,
-        egui::Pos2::new(rect.center().x, rect.top() + 14.0),
+        egui::Pos2::new(rect.left() + 16.0, rect.center().y),
         section,
         color,
     );
     ui.painter().text(
-        egui::Pos2::new(rect.center().x, rect.bottom() - 5.0),
-        egui::Align2::CENTER_BOTTOM,
-        label,
-        egui::FontId::proportional(10.0),
+        egui::Pos2::new(rect.left() + 36.0, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        section.nav_title(),
+        egui::FontId::proportional(13.0),
         color,
     );
     response
@@ -1850,7 +1891,7 @@ fn settings_search_field(ui: &mut egui::Ui, theme: CovioTheme, search: &mut Stri
                         .frame(false)
                         .desired_width(174.0)
                         .hint_text(
-                            egui::RichText::new("Search settings")
+                            egui::RichText::new(contract_copy("copy/settings/search-placeholder"))
                                 .size(11.0)
                                 .color(theme.text_secondary),
                         ),
@@ -2037,6 +2078,35 @@ fn settings_capability_row(ui: &mut egui::Ui, theme: CovioTheme, label: &str, av
     );
 }
 
+fn settings_unavailable_row(ui: &mut egui::Ui, theme: CovioTheme, label: &str, reason: &str) {
+    ui.allocate_ui_with_layout(
+        egui::Vec2::new(ui.available_width(), 58.0),
+        egui::Layout::top_down(egui::Align::Min),
+        |ui| {
+            ui.horizontal(|ui| {
+                ui.label(
+                    egui::RichText::new(label)
+                        .size(13.0)
+                        .color(theme.text_primary),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    status_badge(
+                        ui,
+                        theme,
+                        contract_copy("copy/general/trigger/unavailable"),
+                        theme.text_disabled,
+                    );
+                });
+            });
+            ui.label(
+                egui::RichText::new(reason)
+                    .size(11.0)
+                    .color(theme.text_secondary),
+            );
+        },
+    );
+}
+
 fn settings_description_row(ui: &mut egui::Ui, theme: CovioTheme, text: &str) {
     ui.allocate_ui_with_layout(
         egui::Vec2::new(ui.available_width(), 36.0),
@@ -2106,7 +2176,6 @@ fn settings_search_result_row(
     ui: &mut egui::Ui,
     theme: CovioTheme,
     section: SettingsSection,
-    label: &str,
 ) -> egui::Response {
     ui.allocate_ui_with_layout(
         egui::Vec2::new(ui.available_width(), SETTINGS_ROW_HEIGHT),
@@ -2118,12 +2187,12 @@ fn settings_search_result_row(
             ui.add_space(8.0);
             ui.vertical(|ui| {
                 ui.label(
-                    egui::RichText::new(label)
+                    egui::RichText::new(section.nav_title())
                         .size(13.0)
                         .color(theme.text_primary),
                 );
                 ui.label(
-                    egui::RichText::new(section.summary())
+                    egui::RichText::new(section.page_summary())
                         .size(10.5)
                         .color(theme.text_secondary),
                 );
@@ -2134,10 +2203,19 @@ fn settings_search_result_row(
     .interact(egui::Sense::click())
 }
 
-fn settings_section_matches(section: SettingsSection, label: &str, query: &str) -> bool {
-    label.to_lowercase().contains(query)
-        || section.summary().to_lowercase().contains(query)
-        || section.search_terms().contains(query)
+fn settings_page_header(ui: &mut egui::Ui, theme: CovioTheme, section: SettingsSection) {
+    ui.label(
+        egui::RichText::new(section.page_title())
+            .size(20.0)
+            .strong()
+            .color(theme.text_primary),
+    );
+    ui.label(
+        egui::RichText::new(section.page_summary())
+            .size(11.0)
+            .color(theme.text_secondary),
+    );
+    ui.add_space(8.0);
 }
 
 fn theme_preference_label(preference: ThemePreference) -> &'static str {
@@ -2148,14 +2226,6 @@ fn theme_preference_label(preference: ThemePreference) -> &'static str {
     }
 }
 
-fn status_text(status: &HostStatus) -> &'static str {
-    match status {
-        HostStatus::Idle => "Idle",
-        HostStatus::Loading => "Loading",
-        HostStatus::Ready => "Current",
-        HostStatus::Error(_) => "Error",
-    }
-}
 fn extension_label(path: &str) -> String {
     Path::new(path)
         .extension()
@@ -2240,14 +2310,6 @@ fn type_badge(ui: &mut egui::Ui, theme: CovioTheme, label: &str) {
         });
 }
 
-fn count_label(count: usize, singular: &str, plural: &str) -> String {
-    if count == 1 {
-        format!("1 {singular}")
-    } else {
-        format!("{count} {plural}")
-    }
-}
-
 #[derive(Clone, Debug, PartialEq)]
 struct BentoCard {
     title: String,
@@ -2257,6 +2319,8 @@ struct BentoCard {
     row: usize,
     columns: usize,
     rows: usize,
+    destination: Option<HostView>,
+    search_terms: &'static str,
 }
 
 #[allow(unsafe_code)]
@@ -2286,6 +2350,8 @@ fn home_bento_cards(snapshot: &HostSnapshot) -> Vec<BentoCard> {
             row: 0,
             columns: 2,
             rows: 1,
+            destination: None,
+            search_terms: "now time clock",
         },
         BentoCard {
             title: "Battery".to_owned(),
@@ -2295,6 +2361,8 @@ fn home_bento_cards(snapshot: &HostSnapshot) -> Vec<BentoCard> {
             row: 0,
             columns: 1,
             rows: 1,
+            destination: None,
+            search_terms: "battery energy",
         },
         BentoCard {
             title: "Transfer".to_owned(),
@@ -2304,6 +2372,8 @@ fn home_bento_cards(snapshot: &HostSnapshot) -> Vec<BentoCard> {
             row: 1,
             columns: 2,
             rows: 1,
+            destination: None,
+            search_terms: "transfer send receive file",
         },
         BentoCard {
             title: "Quick actions".to_owned(),
@@ -2313,6 +2383,8 @@ fn home_bento_cards(snapshot: &HostSnapshot) -> Vec<BentoCard> {
             row: 0,
             columns: 1,
             rows: 2,
+            destination: None,
+            search_terms: "quick action shortcut",
         },
         BentoCard {
             title: "Recent screenshots".to_owned(),
@@ -2322,31 +2394,50 @@ fn home_bento_cards(snapshot: &HostSnapshot) -> Vec<BentoCard> {
             row: 2,
             columns: 2,
             rows: 2,
+            destination: None,
+            search_terms: "screenshot capture shelf",
         },
         BentoCard {
-            title: "Monitor".to_owned(),
-            detail: "—".to_owned(),
+            title: contract_copy("copy/screen-power/title").to_owned(),
+            detail: format!(
+                "{} · unavailable on Windows",
+                contract_copy("copy/hub/widget/devices/title"),
+            ),
             tint: WIDGET_TINT_SLATE,
             column: 2,
             row: 1,
             columns: 1,
             rows: 1,
+            destination: Some(HostView::ScreenPower),
+            search_terms: SCREEN_POWER_SEARCH_TERMS,
         },
     ]
 }
 
-fn bento_grid(ui: &mut egui::Ui, theme: CovioTheme, cards: &[BentoCard]) {
+fn matching_workbench_cards<'a>(cards: &'a [BentoCard], query: &str) -> Vec<&'a BentoCard> {
+    if query.trim().is_empty() {
+        return cards.iter().collect();
+    }
+    cards
+        .iter()
+        .filter(|card| workbench_item_matches(query, &card.title, &card.detail, card.search_terms))
+        .collect()
+}
+
+fn bento_grid(ui: &mut egui::Ui, theme: CovioTheme, cards: &[&BentoCard]) -> Option<HostView> {
     let width = ui.available_width().min(PAGE_MAX_WIDTH);
+    let mut activated = None;
     if width < 720.0 {
         for card in cards {
-            let (rect, _) = ui.allocate_exact_size(
-                egui::Vec2::new(width, BENTO_ROW_HEIGHT),
-                egui::Sense::hover(),
-            );
-            draw_bento_card(ui, theme, rect, card);
+            let (rect, response) =
+                ui.allocate_exact_size(egui::Vec2::new(width, BENTO_ROW_HEIGHT), card_sense(card));
+            draw_bento_card(ui, theme, rect, card, &response);
+            if response.clicked() {
+                activated = card.destination;
+            }
             ui.add_space(BENTO_GAP);
         }
-        return;
+        return activated;
     }
 
     let column_width =
@@ -2357,7 +2448,24 @@ fn bento_grid(ui: &mut egui::Ui, theme: CovioTheme, cards: &[BentoCard]) {
         ui.allocate_exact_size(egui::Vec2::new(width, height), egui::Sense::hover());
     for card in cards {
         let rect = bento_card_rect(grid_rect, column_width, card);
-        draw_bento_card(ui, theme, rect, card);
+        let response = ui.interact(
+            rect,
+            ui.id().with(("bento-card", card.title.as_str())),
+            card_sense(card),
+        );
+        draw_bento_card(ui, theme, rect, card, &response);
+        if response.clicked() {
+            activated = card.destination;
+        }
+    }
+    activated
+}
+
+fn card_sense(card: &BentoCard) -> egui::Sense {
+    if card.destination.is_some() {
+        egui::Sense::click()
+    } else {
+        egui::Sense::hover()
     }
 }
 
@@ -2374,7 +2482,19 @@ fn bento_card_rect(grid_rect: egui::Rect, column_width: f32, card: &BentoCard) -
     )
 }
 
-fn draw_bento_card(ui: &mut egui::Ui, theme: CovioTheme, rect: egui::Rect, card: &BentoCard) {
+fn draw_bento_card(
+    ui: &mut egui::Ui,
+    theme: CovioTheme,
+    rect: egui::Rect,
+    card: &BentoCard,
+    response: &egui::Response,
+) {
+    if card.destination.is_some() {
+        response.ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
+        response
+            .clone()
+            .on_hover_text(contract_copy("copy/screen-power/open-controls"));
+    }
     ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
         egui::Frame::new()
             .fill(theme.widget_fill(card.tint))
@@ -2423,53 +2543,22 @@ fn paint_settings_icon(
 ) {
     let painter = ui.painter();
     match section {
-        SettingsSection::Overview => {
-            let top = egui::Rect::from_center_size(
-                center + egui::Vec2::new(0.0, -3.5),
-                egui::Vec2::new(14.0, 6.0),
-            );
-            let bottom = egui::Rect::from_center_size(
-                center + egui::Vec2::new(0.0, 3.5),
-                egui::Vec2::new(14.0, 6.0),
-            );
-            painter.rect_filled(top, egui::CornerRadius::same(3), color);
-            painter.circle_filled(
-                egui::Pos2::new(top.right() - 3.0, top.center().y),
-                2.0,
-                egui::Color32::WHITE,
-            );
-            painter.rect_filled(bottom, egui::CornerRadius::same(3), color);
-            painter.circle_filled(
-                egui::Pos2::new(bottom.left() + 3.0, bottom.center().y),
-                2.0,
-                egui::Color32::WHITE,
-            );
+        SettingsSection::General => {
+            painter.circle_stroke(center, 4.5, egui::Stroke::new(1.5_f32, color));
+            painter.circle_filled(center, 1.7, color);
+            for offset in [
+                egui::Vec2::new(0.0, -9.0),
+                egui::Vec2::new(0.0, 9.0),
+                egui::Vec2::new(-9.0, 0.0),
+                egui::Vec2::new(9.0, 0.0),
+            ] {
+                painter.line_segment(
+                    [center + offset * 0.62, center + offset],
+                    egui::Stroke::new(1.5_f32, color),
+                );
+            }
         }
-        SettingsSection::Appearance => {
-            painter.circle_stroke(center, 7.0, egui::Stroke::new(1.5_f32, color));
-            painter.line_segment(
-                [
-                    center + egui::Vec2::new(0.0, -7.0),
-                    center + egui::Vec2::new(0.0, 7.0),
-                ],
-                egui::Stroke::new(1.6_f32, color),
-            );
-        }
-        SettingsSection::Triggers => {
-            painter.add(egui::Shape::convex_polygon(
-                vec![
-                    center + egui::Vec2::new(1.0, -8.0),
-                    center + egui::Vec2::new(-5.0, 1.0),
-                    center + egui::Vec2::new(-1.0, 1.0),
-                    center + egui::Vec2::new(-2.0, 8.0),
-                    center + egui::Vec2::new(6.0, -2.0),
-                    center + egui::Vec2::new(1.5, -2.0),
-                ],
-                color,
-                egui::Stroke::NONE,
-            ));
-        }
-        SettingsSection::Capabilities => {
+        SettingsSection::Workbench => {
             for offset in [
                 egui::Vec2::new(-4.0, -4.0),
                 egui::Vec2::new(4.0, -4.0),
@@ -2483,7 +2572,49 @@ fn paint_settings_icon(
                 );
             }
         }
-        SettingsSection::Updates => {
+        SettingsSection::Clipboard => {
+            let body = egui::Rect::from_center_size(center, egui::Vec2::new(12.0, 15.0));
+            painter.rect_stroke(
+                body,
+                egui::CornerRadius::same(2),
+                egui::Stroke::new(1.5_f32, color),
+                egui::StrokeKind::Inside,
+            );
+            painter.rect_filled(
+                egui::Rect::from_center_size(
+                    center + egui::Vec2::new(0.0, -8.0),
+                    egui::Vec2::new(6.0, 3.0),
+                ),
+                egui::CornerRadius::same(1),
+                color,
+            );
+            for y in [-2.0, 2.0] {
+                painter.line_segment(
+                    [
+                        center + egui::Vec2::new(-3.0, y),
+                        center + egui::Vec2::new(3.0, y),
+                    ],
+                    egui::Stroke::new(1.2_f32, color),
+                );
+            }
+        }
+        SettingsSection::Assistant => {
+            painter.add(egui::Shape::convex_polygon(
+                vec![
+                    center + egui::Vec2::new(0.0, -8.0),
+                    center + egui::Vec2::new(2.0, -2.0),
+                    center + egui::Vec2::new(8.0, 0.0),
+                    center + egui::Vec2::new(2.0, 2.0),
+                    center + egui::Vec2::new(0.0, 8.0),
+                    center + egui::Vec2::new(-2.0, 2.0),
+                    center + egui::Vec2::new(-8.0, 0.0),
+                    center + egui::Vec2::new(-2.0, -2.0),
+                ],
+                color,
+                egui::Stroke::NONE,
+            ));
+        }
+        SettingsSection::UpdatesAbout => {
             painter.circle_stroke(center, 7.0, egui::Stroke::new(1.5_f32, color));
             painter.line_segment(
                 [
@@ -2502,6 +2633,7 @@ fn paint_settings_icon(
         }
     }
 }
+
 fn workbench_search_field(ui: &mut egui::Ui, theme: CovioTheme, search: &mut String) {
     egui::Frame::new()
         .fill(theme.surface_hover)
@@ -2695,6 +2827,7 @@ fn view_from_arguments(arguments: &[String]) -> Option<HostView> {
         "shelf" => Some(HostView::Shelf),
         "clipboard" => Some(HostView::Clipboard),
         "workspace" => Some(HostView::Workspace),
+        "screen-power" => Some(HostView::ScreenPower),
         "settings" => Some(HostView::Settings),
         _ => None,
     }
@@ -2706,14 +2839,7 @@ fn settings_section_from_arguments(arguments: &[String]) -> Option<SettingsSecti
         .position(|argument| argument == "--settings-section")
         .and_then(|index| arguments.get(index + 1))
         .map(String::as_str)?;
-    match value {
-        "overview" => Some(SettingsSection::Overview),
-        "appearance" => Some(SettingsSection::Appearance),
-        "triggers" => Some(SettingsSection::Triggers),
-        "capabilities" => Some(SettingsSection::Capabilities),
-        "updates" => Some(SettingsSection::Updates),
-        _ => None,
-    }
+    settings_section_from_value(value)
 }
 
 fn ui_scale_from_arguments(arguments: &[String]) -> Option<f32> {
@@ -3010,28 +3136,24 @@ mod tests {
         let arguments = vec![
             "covio-windows.exe".to_owned(),
             "--settings-section".to_owned(),
-            "triggers".to_owned(),
+            "workbench".to_owned(),
         ];
         assert_eq!(
             settings_section_from_arguments(&arguments),
-            Some(SettingsSection::Triggers)
+            Some(SettingsSection::Workbench)
         );
     }
 
     #[test]
     fn settings_sections_cover_every_section_once() {
-        let sections: Vec<SettingsSection> = SETTINGS_SECTIONS
-            .iter()
-            .map(|(section, _)| *section)
-            .collect();
         assert_eq!(
-            sections,
-            vec![
-                SettingsSection::Overview,
-                SettingsSection::Appearance,
-                SettingsSection::Triggers,
-                SettingsSection::Capabilities,
-                SettingsSection::Updates,
+            SETTINGS_SECTIONS,
+            [
+                SettingsSection::General,
+                SettingsSection::Workbench,
+                SettingsSection::Clipboard,
+                SettingsSection::Assistant,
+                SettingsSection::UpdatesAbout,
             ]
         );
     }
@@ -3092,12 +3214,6 @@ mod tests {
     }
 
     #[test]
-    fn dashboard_counts_use_singular_and_plural_labels() {
-        assert_eq!(count_label(1, "screenshot", "screenshots"), "1 screenshot");
-        assert_eq!(count_label(2, "screenshot", "screenshots"), "2 screenshots");
-    }
-
-    #[test]
     fn bento_metrics_match_the_macos_baseline() {
         assert_eq!(BENTO_COLUMNS, 4);
         assert_eq!(BENTO_ROW_HEIGHT, 96.0);
@@ -3115,6 +3231,8 @@ mod tests {
             row: 0,
             columns: 1,
             rows: 2,
+            destination: None,
+            search_terms: "quick action shortcut",
         };
         let rect = bento_card_rect(
             egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::splat(912.0)),
@@ -3126,28 +3244,62 @@ mod tests {
     }
 
     #[test]
-    fn settings_search_matches_labels_and_summaries() {
+    fn settings_search_matches_durable_categories() {
         assert!(settings_section_matches(
-            SettingsSection::Triggers,
-            "Triggers",
+            SettingsSection::Workbench,
             "top edge"
         ));
         assert!(settings_section_matches(
-            SettingsSection::Capabilities,
-            "Capabilities",
+            SettingsSection::Clipboard,
             "adapter"
         ));
         assert!(!settings_section_matches(
-            SettingsSection::Overview,
-            "Overview",
+            SettingsSection::General,
             "adapter"
         ));
+    }
+
+    #[test]
+    fn workbench_screen_search_has_one_clickable_target() {
+        let cards = vec![
+            BentoCard {
+                title: "Recent screenshots".to_owned(),
+                detail: "2".to_owned(),
+                tint: WIDGET_TINT_ROSE,
+                column: 0,
+                row: 0,
+                columns: 2,
+                rows: 2,
+                destination: None,
+                search_terms: "screenshot capture shelf",
+            },
+            BentoCard {
+                title: contract_copy("copy/screen-power/title").to_owned(),
+                detail: format!(
+                    "{} · unavailable on Windows",
+                    contract_copy("copy/hub/widget/devices/title"),
+                ),
+                tint: WIDGET_TINT_SLATE,
+                column: 2,
+                row: 0,
+                columns: 1,
+                rows: 1,
+                destination: Some(HostView::ScreenPower),
+                search_terms: SCREEN_POWER_SEARCH_TERMS,
+            },
+        ];
+        for query in ["screen", "power", "lid", "sleep"] {
+            let matches = matching_workbench_cards(&cards, query);
+            assert_eq!(matches.len(), 1);
+            assert_eq!(matches[0].destination, Some(HostView::ScreenPower));
+        }
     }
 
     #[test]
     fn navigation_items_cover_every_product_view_once() {
         let mut views = vec![HostView::Home];
         views.extend(WORKBENCH_TABS.iter().map(|(view, _)| *view));
+        views.push(HostView::ScreenPower);
         views.push(HostView::Settings);
         assert_eq!(
             views,
@@ -3156,6 +3308,7 @@ mod tests {
                 HostView::Shelf,
                 HostView::Clipboard,
                 HostView::Workspace,
+                HostView::ScreenPower,
                 HostView::Settings,
             ]
         );
@@ -3216,5 +3369,15 @@ mod tests {
             "workspace".to_owned(),
         ];
         assert_eq!(view_from_arguments(&arguments), Some(HostView::Workspace));
+
+        let screen_power = vec![
+            "covio-windows.exe".to_owned(),
+            "--view".to_owned(),
+            "screen-power".to_owned(),
+        ];
+        assert_eq!(
+            view_from_arguments(&screen_power),
+            Some(HostView::ScreenPower)
+        );
     }
 }

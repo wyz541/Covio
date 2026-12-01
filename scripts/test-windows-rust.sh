@@ -56,6 +56,48 @@ if [[ "${OS:-}" == "Windows_NT" ]]; then
     --seed-smoke-data --ui-scale 1.5 --data-dir "$smoke_dir"
   test -s "$light_screenshot"
   test -s "$dark_screenshot"
+
+  for theme in light dark; do
+    settings_screenshot="$screenshot_dir/settings-general-$theme.png"
+    settings_screenshot_env_path="$settings_screenshot"
+    if command -v cygpath >/dev/null 2>&1; then
+      settings_screenshot_env_path="$(cygpath -w "$settings_screenshot_env_path")"
+    fi
+    cargo run -p covio-windows -- \
+      --screenshot "$settings_screenshot_env_path" --theme "$theme" --view settings \
+      --settings-section general --seed-smoke-data --ui-scale 1.0 --data-dir "$smoke_dir"
+    test -s "$settings_screenshot"
+
+    screen_power_screenshot="$screenshot_dir/screen-power-$theme.png"
+    screen_power_screenshot_env_path="$screen_power_screenshot"
+    if command -v cygpath >/dev/null 2>&1; then
+      screen_power_screenshot_env_path="$(cygpath -w "$screen_power_screenshot_env_path")"
+    fi
+    cargo run -p covio-windows -- \
+      --screenshot "$screen_power_screenshot_env_path" --theme "$theme" --view screen-power \
+      --seed-smoke-data --ui-scale 1.0 --data-dir "$smoke_dir"
+    test -s "$screen_power_screenshot"
+  done
+
+  settings_narrow_screenshot="$screenshot_dir/settings-general-narrow-light.png"
+  settings_narrow_screenshot_env_path="$settings_narrow_screenshot"
+  if command -v cygpath >/dev/null 2>&1; then
+    settings_narrow_screenshot_env_path="$(cygpath -w "$settings_narrow_screenshot_env_path")"
+  fi
+  cargo run -p covio-windows -- \
+    --screenshot "$settings_narrow_screenshot_env_path" --theme light --view settings \
+    --settings-section general --seed-smoke-data --ui-scale 1.5 --data-dir "$smoke_dir"
+  test -s "$settings_narrow_screenshot"
+
+  settings_assistant_screenshot="$screenshot_dir/settings-assistant-light.png"
+  settings_assistant_screenshot_env_path="$settings_assistant_screenshot"
+  if command -v cygpath >/dev/null 2>&1; then
+    settings_assistant_screenshot_env_path="$(cygpath -w "$settings_assistant_screenshot_env_path")"
+  fi
+  cargo run -p covio-windows -- \
+    --screenshot "$settings_assistant_screenshot_env_path" --theme light --view settings \
+    --settings-section assistant --seed-smoke-data --ui-scale 1.0 --data-dir "$smoke_dir"
+  test -s "$settings_assistant_screenshot"
 elif rustup target list --installed | grep -qx 'x86_64-pc-windows-gnu'; then
   cargo check -p covio-windows --target x86_64-pc-windows-gnu --all-targets
 else
