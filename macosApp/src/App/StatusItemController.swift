@@ -99,8 +99,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         if wantsMenu {
             presentMenu()
         } else {
-            shell.toggle()
+            handlePrimaryAction()
         }
+    }
+
+    /// 状态栏左键的装配点。测试通过这里验证菜单栏入口与外壳状态的接线。
+    func handlePrimaryAction() {
+        shell.toggle()
     }
 
     /// 弹出菜单。

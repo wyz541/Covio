@@ -42,7 +42,7 @@ final class NotchShellController {
     private var observers: [NSObjectProtocol] = []
     private let pointerLocation: @MainActor () -> CGPoint
     private var collapseAfterPopoversDismiss = false
-    private var keepOpenAfterGesturePresentation = false
+    private var keepOpenUntilPointerEnters = false
 
     /// 运行时。Hub 的设置页读它。测试与预览里可以是 nil，那时设置页显示占位。
     var runtime: AppRuntime?
@@ -86,6 +86,7 @@ final class NotchShellController {
 
     func stop() {
         cancelTimers()
+        keepOpenUntilPointerEnters = false
         popoverCoordinator.onActivityChanged = nil
         popoverCoordinator.reset()
         workbench.endInitialHoverProtection()
@@ -115,22 +116,15 @@ final class NotchShellController {
             return
         }
         collapseAfterPopoversDismiss = false
-        keepOpenAfterGesturePresentation = false
+        // 菜单栏图标、菜单动作、快捷键和手势都不会把指针移进工作台。
+        // 显式入口先把面板展开，等指针真正进入后再恢复自动收起。
+        keepOpenUntilPointerEnters = true
         send(.pointerEnteredHotZone)
     }
 
-    /// 手势入口打开工作台。
-    ///
-    /// Option + 双指手势不移动指针。面板出现时指针通常不在工作台内，
-    /// 所以手势打开要等指针进入后再恢复普通的移出收起规则。
+    /// 手势入口打开工作台。语义与 `show()` 相同，保留独立入口便于调用方表达来源。
     func showFromGesture() {
-        guard state == .hidden || state == .exit else {
-            if state != .exit { relocateIfNeeded() }
-            return
-        }
-        collapseAfterPopoversDismiss = false
-        keepOpenAfterGesturePresentation = true
-        send(.pointerEnteredHotZone)
+        show()
     }
 
     /// 请求收起。
@@ -192,7 +186,7 @@ final class NotchShellController {
         case .pointerEnteredHub:
             // 指针进入面板。取消待收起计时，内容区进入就绪。
             cancelCollapseTimer()
-            keepOpenAfterGesturePresentation = false
+            keepOpenUntilPointerEnters = false
             if state == .active, outputState == .collapsed {
                 outputState = .ready
             }
@@ -219,7 +213,7 @@ final class NotchShellController {
         case .collapseRequested:
             // 只取消展开计时。收起计时是上面 beginCollapse() 刚启动的，不能动。
             cancelExpandTimer()
-            keepOpenAfterGesturePresentation = false
+            keepOpenUntilPointerEnters = false
             outputState = .collapsed
 
         case .collapseFinished:
@@ -262,8 +256,8 @@ final class NotchShellController {
 
         // 面板出现时指针可能已经在外面。tracking area 的 mouseEntered 要等下一次鼠标移动，
         // 所以在建立面板后主动查一次真实指针位置，避免 Hub 卡在展开态。
-        // 手势打开是例外：Option + 双指手势不移动指针，必须等工作台收到指针交互后再恢复自动收起。
-        if !pointerIsInsideHubPanel && !keepOpenAfterGesturePresentation {
+        // 菜单栏、快捷键和手势入口不移动指针，必须等工作台收到指针交互后再恢复自动收起。
+        if !pointerIsInsideHubPanel && !keepOpenUntilPointerEnters {
             send(.pointerExitedHub)
         }
     }
