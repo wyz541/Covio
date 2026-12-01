@@ -17,8 +17,13 @@ final class HubChromeModel {
     /// 当前选中的剪切板条目。面板收到 Escape 时，用它判断是否先清除选中态。
     var clipboardSelectionID: String?
 
-    /// 设置页当前的分节。
-    var settingsSection: SettingsSection = .overview
+    /// 设置窗口当前选择的分类。
+    var settingsSection: SettingsSection
+
+    /// 上次选择的分类。窗口关闭或应用重启后继续使用。
+    @ObservationIgnored private let defaults: UserDefaults
+
+    private static let settingsSectionDefaultsKey = "covio.settings.last-section"
 
     /// 要高亮的设置行锚点。搜索跳转后亮一会儿。
     private(set) var highlightedRowID: String?
@@ -32,9 +37,17 @@ final class HubChromeModel {
 
     private var highlightTask: Task<Void, Never>?
 
-    /// 切到某个设置分节。胶囊的分段切换与搜索跳转都走这里。
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        settingsSection = defaults.string(forKey: Self.settingsSectionDefaultsKey)
+            .flatMap(SettingsSection.init(rawValue:))
+            ?? .general
+    }
+
+    /// 切到某个设置分类。侧栏切换与搜索跳转都走这里。
     func select(_ section: SettingsSection) {
         settingsSection = section
+        defaults.set(section.rawValue, forKey: Self.settingsSectionDefaultsKey)
     }
 
     /// 当前查询命中的设置项。
@@ -42,12 +55,11 @@ final class HubChromeModel {
         SettingsSearchIndex.search(searchText, language: language)
     }
 
-    /// 跳到一个搜索命中：切到设置页签、切到该分节、滚到该行、高亮一会儿。
+    /// 跳到一个搜索命中：切到对应分类、滚到该行、高亮一会儿。
     ///
-    /// 切页签由调用方做，因为页签住在 `NotchShellController`。
     /// `reduceMotion` 为真时高亮不闪，只描边，时长不变。
     func reveal(_ hit: SettingsSearchHit, clearSearch: Bool = true) {
-        settingsSection = hit.section
+        select(hit.section)
         highlightedRowID = hit.rowID
         scrollTarget = hit.rowID
         revealCount += 1

@@ -10,7 +10,7 @@ import SwiftUI
 /// - Debug 构建另有充电命令，用来验证 helper 的原始回复。
 ///
 /// Hub 是 NSPanel，由 `AppDelegate` 与 `NotchShellController` 管理。
-/// 独立设置窗口使用 SwiftUI 的 `Settings` 场景和原生分页工具栏。
+/// 独立设置窗口使用 SwiftUI 的 `Settings` 场景、左侧分类导航和右侧分组表单。
 @main
 enum CovioMain {
     static func main() async {

@@ -13,7 +13,7 @@ final class SettingsCatalogTests: XCTestCase {
         XCTAssertEqual(Set(ids).count, ids.count, "有重复的行锚点")
     }
 
-    /// 每个分节都有可搜的设置项。
+    /// 每个分类都有可搜的设置项。
     func testEverySectionHasRows() {
         for section in SettingsSection.allCases {
             XCTAssertFalse(
@@ -23,7 +23,7 @@ final class SettingsCatalogTests: XCTestCase {
         }
     }
 
-    /// 目录表里的分节覆盖六个分节，且顺序与 `SettingsSection.allCases` 一致。
+    /// 目录表按五个长期分类排列，且顺序与侧栏一致。
     func testSectionOrderFollowsTheSectionList() {
         var seen: [SettingsSection] = []
         for entry in SettingsCatalog.entries where seen.last != entry.section {
@@ -32,8 +32,8 @@ final class SettingsCatalogTests: XCTestCase {
         XCTAssertEqual(seen, SettingsSection.allCases)
     }
 
-    /// 原生设置工具栏为每个分页提供唯一图标。
-    func testEverySectionHasAUniqueToolbarSymbol() {
+    /// 每个分类都有唯一图标。
+    func testEverySectionHasAUniqueSymbol() {
         let symbols = SettingsSection.allCases.map(\.symbolName)
         XCTAssertTrue(symbols.allSatisfy { !$0.isEmpty })
         XCTAssertEqual(Set(symbols).count, symbols.count)
@@ -54,32 +54,38 @@ final class SettingsCatalogTests: XCTestCase {
     /// 页面引用的是常量，目录表写的是字符串。两边不一致时跳转会失效。
     func testAnchorConstantsMatchTheCatalog() {
         let constants: [String] = [
-            SettingsRowID.overviewMaster,
-            SettingsRowID.batteryEnabled,
-            SettingsRowID.batteryCapacity,
-            SettingsRowID.batteryTime,
-            SettingsRowID.idlePrevent,
-            SettingsRowID.idleCharging,
-            SettingsRowID.idleCancel,
+            SettingsRowID.generalLanguage,
+            SettingsRowID.generalLogin,
+            SettingsRowID.generalNotifications,
+            SettingsRowID.workbenchMaster,
+            SettingsRowID.workbenchTriggerShortcut,
+            SettingsRowID.workbenchTriggerGesture,
+            SettingsRowID.workbenchTriggerTopEdge,
             SettingsRowID.clipboardEnabled,
             SettingsRowID.clipboardHotKeys,
             SettingsRowID.assistantChat,
             SettingsRowID.assistantModel,
             SettingsRowID.assistantExternalAgent,
-            SettingsRowID.generalDarkWake,
-            SettingsRowID.generalSleepMode,
-            SettingsRowID.generalLanguage,
-            SettingsRowID.generalLogin,
-            SettingsRowID.generalNotifications,
-            SettingsRowID.generalTriggerShortcut,
-            SettingsRowID.generalTriggerGesture,
-            SettingsRowID.generalTriggerTopEdge,
-            SettingsRowID.generalUpdates,
-            SettingsRowID.generalVersion,
-            SettingsRowID.generalLogs,
-            SettingsRowID.generalReset,
+            SettingsRowID.updatesAboutUpdates,
+            SettingsRowID.updatesAboutVersion,
+            SettingsRowID.updatesAboutLogs,
+            SettingsRowID.updatesAboutReset,
         ]
         XCTAssertEqual(Set(constants), Set(SettingsCatalog.entries.map(\.rowID)))
+    }
+
+    /// 旧页面与运行控制不再进入搜索目录。
+    func testScreenPowerAndRemovedPageRowsAreAbsent() {
+        let removedTerms = [
+            "电池", "闲置", "休眠", "屏幕", "电源", "合盖",
+            "battery", "idle", "hibernate", "screen", "power", "lid",
+        ]
+        for term in removedTerms {
+            XCTAssertTrue(
+                SettingsSearchIndex.search(term, language: .simplifiedChinese).isEmpty,
+                "\(term) 仍然能搜到已移出 Settings 的控制项"
+            )
+        }
     }
 }
 
@@ -93,14 +99,14 @@ final class SettingsSearchIndexTests: XCTestCase {
 
     /// 命中标题。
     func testMatchesTheTitle() {
-        let hits = SettingsSearchIndex.search("hibernate", language: .english)
-        XCTAssertTrue(hits.contains { $0.rowID == SettingsRowID.generalSleepMode })
+        let hits = SettingsSearchIndex.search("language", language: .english)
+        XCTAssertTrue(hits.contains { $0.rowID == SettingsRowID.generalLanguage })
     }
 
     /// 中文标题也能搜到。
     func testMatchesTheChineseTitle() {
-        let hits = SettingsSearchIndex.search("休眠", language: .simplifiedChinese)
-        XCTAssertTrue(hits.contains { $0.rowID == SettingsRowID.generalSleepMode })
+        let hits = SettingsSearchIndex.search("通知", language: .simplifiedChinese)
+        XCTAssertTrue(hits.contains { $0.rowID == SettingsRowID.generalNotifications })
     }
 
     /// Helper 不是用户设置；助手与模型现在是设置项。
@@ -117,31 +123,72 @@ final class SettingsSearchIndexTests: XCTestCase {
         for term in ["option", "trackpad", "gesture", "two finger"] {
             XCTAssertTrue(
                 SettingsSearchIndex.search(term, language: .english)
-                    .contains { $0.rowID == SettingsRowID.generalTriggerGesture },
+                    .contains { $0.rowID == SettingsRowID.workbenchTriggerGesture },
                 term
             )
         }
         for term in ["option", "触控板", "手势", "双指"] {
             XCTAssertTrue(
                 SettingsSearchIndex.search(term, language: .simplifiedChinese)
-                    .contains { $0.rowID == SettingsRowID.generalTriggerGesture },
+                    .contains { $0.rowID == SettingsRowID.workbenchTriggerGesture },
                 term
             )
         }
     }
 
-    /// 模型与外部服务跳转时进入助手分节。
-    func testAssistantSettingsStayInTheAssistantSection() {
-        for rowID in [SettingsRowID.assistantModel, SettingsRowID.assistantExternalAgent] {
+    /// 搜索结果带着新分类，跳转时直接进入对应页面。
+    func testSettingsRouteToTheirDurableCategories() {
+        for rowID in [
+            SettingsRowID.generalLanguage,
+            SettingsRowID.generalLogin,
+            SettingsRowID.generalNotifications,
+        ] {
+            let hit = SettingsCatalog.entries.first { $0.rowID == rowID }
+            XCTAssertEqual(hit?.section, .general)
+        }
+
+        for rowID in [
+            SettingsRowID.workbenchMaster,
+            SettingsRowID.workbenchTriggerShortcut,
+            SettingsRowID.workbenchTriggerGesture,
+            SettingsRowID.workbenchTriggerTopEdge,
+        ] {
+            let hit = SettingsCatalog.entries.first { $0.rowID == rowID }
+            XCTAssertEqual(hit?.section, .workbench)
+        }
+
+        for rowID in [
+            SettingsRowID.clipboardEnabled,
+            SettingsRowID.clipboardHotKeys,
+        ] {
+            let hit = SettingsCatalog.entries.first { $0.rowID == rowID }
+            XCTAssertEqual(hit?.section, .clipboard)
+        }
+
+        for rowID in [
+            SettingsRowID.assistantChat,
+            SettingsRowID.assistantModel,
+            SettingsRowID.assistantExternalAgent,
+        ] {
             let hit = SettingsCatalog.entries.first { $0.rowID == rowID }
             XCTAssertEqual(hit?.section, .assistant)
+        }
+
+        for rowID in [
+            SettingsRowID.updatesAboutUpdates,
+            SettingsRowID.updatesAboutVersion,
+            SettingsRowID.updatesAboutLogs,
+            SettingsRowID.updatesAboutReset,
+        ] {
+            let hit = SettingsCatalog.entries.first { $0.rowID == rowID }
+            XCTAssertEqual(hit?.section, .updatesAbout)
         }
     }
 
     /// 命中关键词。关键词里同时有中文与英文，两种界面语言都能用。
     func testMatchesKeywordsInBothLanguages() {
-        let english = SettingsSearchIndex.search("hibernatemode", language: .english)
-        let chinese = SettingsSearchIndex.search("hibernatemode", language: .simplifiedChinese)
+        let english = SettingsSearchIndex.search("top edge", language: .english)
+        let chinese = SettingsSearchIndex.search("top edge", language: .simplifiedChinese)
         XCTAssertFalse(english.isEmpty, "关键词没有命中")
         XCTAssertEqual(english.map(\.rowID), chinese.map(\.rowID))
     }
@@ -165,27 +212,25 @@ final class SettingsSearchIndexTests: XCTestCase {
         XCTAssertTrue(SettingsSearchIndex.search("zzzz-not-a-setting", language: .english).isEmpty)
     }
 
-    /// 结果按分节顺序返回。
+    /// 结果按分类顺序返回。
     func testResultsFollowTheSectionOrder() {
-        // 「电池」命中电池节的标题与阈值设置。
-        let hits = SettingsSearchIndex.search("电池", language: .simplifiedChinese)
+        let hits = SettingsSearchIndex.search("e", language: .english)
         XCTAssertGreaterThan(hits.count, 1)
 
         let order = SettingsSection.allCases
         let indices = hits.compactMap { order.firstIndex(of: $0.section) }
-        XCTAssertEqual(indices, indices.sorted(), "结果没有按分节顺序返回")
+        XCTAssertEqual(indices, indices.sorted(), "结果没有按分类顺序返回")
     }
 
     /// 结果数量有上限。
     func testResultsAreCapped() {
-        // 空字符串之外，几乎能命中全部的关键词。
         let hits = SettingsSearchIndex.search("e", language: .english)
         XCTAssertLessThanOrEqual(hits.count, SettingsSearchIndex.maxResults)
     }
 
-    /// 命中带着所属分节，跳转时直接用它。
+    /// 命中带着所属分类，跳转时直接用它。
     func testHitCarriesTheSection() {
-        let hits = SettingsSearchIndex.search("hibernate", language: .english)
+        let hits = SettingsSearchIndex.search("language", language: .english)
         XCTAssertFalse(hits.isEmpty)
         for hit in hits {
             XCTAssertEqual(hit.section, hit.entry.section)
@@ -199,8 +244,6 @@ final class SettingsSearchIndexTests: XCTestCase {
 /// 目录表里有、页面上没挂锚点的行，搜索会跳到不存在的位置。
 /// `ScrollViewReader.scrollTo` 找不到目标时什么都不做，也不报错，
 /// 所以这类缺陷在界面上表现为「搜得到，点了没反应」。
-///
-/// 电池页的容量阈值与剩余时间阈值就这样漏过一次。见 ADR-001 实测 34。
 ///
 /// 这个套件读源码文本，不构建视图。名字与值的对应关系由
 /// `SettingsCatalogTests.testAnchorConstantsMatchTheCatalog` 负责，
@@ -221,7 +264,7 @@ final class SettingsRowAnchorCoverageTests: XCTestCase {
         let declared = try declaredRowIDNames()
         let anchored = try anchoredRowIDNames()
 
-        XCTAssertGreaterThan(declared.count, 15, "没读到 SettingsRowID 的声明")
+        XCTAssertGreaterThan(declared.count, 10, "没读到 SettingsRowID 的声明")
         XCTAssertFalse(anchored.isEmpty, "没读到任何锚点")
 
         let missing = declared.subtracting(anchored).sorted()
@@ -231,28 +274,25 @@ final class SettingsRowAnchorCoverageTests: XCTestCase {
         )
     }
 
-    /// 扫描范围包含页面与复用行件。路径算错时这条会失败，
+    /// 扫描范围包含当前页面与复用行件。路径算错时这条会失败，
     /// 而不是让上一条在空集合上白过。
     func testScanSeesTheSettingsViews() throws {
         let files = try sourceFiles()
             .map { $0.path.replacingOccurrences(of: Self.repoRoot.path + "/", with: "") }
-        XCTAssertTrue(files.contains("macosApp/src/Hub/Settings/pages/BatteryPage.swift"))
+        XCTAssertTrue(files.contains("macosApp/src/Hub/Settings/pages/GeneralPage.swift"))
+        XCTAssertTrue(files.contains("macosApp/src/Hub/Settings/pages/WorkbenchPage.swift"))
+        XCTAssertTrue(files.contains("macosApp/src/Hub/Settings/pages/UpdatesAboutPage.swift"))
         XCTAssertTrue(files.contains("macosApp/src/Hub/Settings/SettingsRows.swift"))
         XCTAssertTrue(files.contains("macosApp/src/Hub/Settings/SettingsCatalog.swift"))
     }
 
     /// 目录表里的锚点一定来自 `SettingsRowID`。
-    ///
-    /// 目录项直接写字符串时 `declaredRowIDNames()` 读不到它，锚点也就不用挂。
     func testCatalogRowIDsAreDeclaredConstants() {
         let declared = SettingsCatalog.entries.map(\.rowID)
         XCTAssertEqual(Set(declared).count, declared.count, "有重复的行锚点")
         for rowID in declared {
             XCTAssertFalse(rowID.isEmpty)
-            XCTAssertTrue(
-                rowID.contains("."),
-                "\(rowID) 不像锚点常量，检查 SettingsCatalog"
-            )
+            XCTAssertTrue(rowID.contains("."), "\(rowID) 不像锚点常量，检查 SettingsCatalog")
         }
     }
 
@@ -280,10 +320,8 @@ final class SettingsRowAnchorCoverageTests: XCTestCase {
     private func declaredRowIDNames() throws -> Set<String> {
         let url = Self.repoRoot.appendingPathComponent("macosApp/src/Hub/Settings/SettingsCatalog.swift")
         let text = try String(contentsOf: url, encoding: .utf8)
-        // 只读 `enum SettingsRowID` 那一段，避免把目录表里的别的常量算进来。
         let section = try XCTUnwrap(text.range(of: "enum SettingsRowID"))
         let body = text[section.lowerBound...]
-        // 顶层枚举的收尾大括号在第 0 列，这是结束位置。
         let end = body.range(of: "\n}")?.lowerBound ?? body.endIndex
         return names(after: Self.declarationMarker, in: body[..<end])
     }

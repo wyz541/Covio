@@ -2,48 +2,55 @@
 
 ## 目标
 
-Covio 的设置窗口遵循 macOS 原生 Settings 模式。
-窗口由系统管理，分页在工具栏切换，内容使用标准分组表单。
+Covio 的设置窗口只管理长期、应用级偏好。
+实时状态和运行控制留在 Workbench 与 Monitor，不在这里重复出现。
+
+窗口由系统管理，使用固定的左侧分类导航和右侧分组表单。
+窗口尺寸固定，用户可以关闭和移动窗口；最小化按钮和缩放按钮禁用。
 
 ## 结构
 
 ```text
 Settings 场景
-└── 原生分页工具栏
-    ├── 概览
-    ├── 电池
-    ├── 闲置
-    ├── 剪贴板
-    ├── 助手
-    └── 通用
+└── 左分类导航
+    ├── General
+    ├── Workbench
+    ├── Clipboard
+    ├── Assistant
+    └── Updates & About
+        └── 右侧页头 + grouped Form/ScrollView
 ```
 
-工具栏固定显示，不开放自定义。
-工具栏始终标出当前分页。
-窗口标题显示当前分页名称。
-重新打开窗口时恢复上次使用的分页。
+分类名称、页标题和页说明来自设计合同 `copy/settings/*`。
+设置搜索只索引当前仍然存在的行。
 
-窗口尺寸固定。
-用户可以关闭和移动窗口。
-最小化按钮和缩放按钮禁用。
+窗口标题显示当前分类名称。
+重新打开窗口时恢复上次选择；应用重启后从用户偏好恢复。
+无法识别旧值时回到 General。
 
-## 内容
+## 内容所有权
 
-常规设置使用 `Form` 和 grouped 样式。
-开关、选择器、数字输入和按钮使用系统控件。
-分组间距、圆角和底材由系统提供。
-复杂的助手内容使用标准材质，不使用内容层 Liquid Glass。
+| 分类 | 内容 |
+| --- | --- |
+| General | 语言、登录时启动、通知 |
+| Workbench | Covio 总开关、全局快捷键、触控板手势、顶部边缘入口 |
+| Clipboard | 剪贴板历史开关、快捷键、辅助功能授权 |
+| Assistant | 对话、本地模型、外部 Agent 服务 |
+| Updates & About | 更新、版本、日志、重置 |
 
-通用页显示全局触发配置。
-全局快捷键和顶部边缘悬停始终可用。
-触控板手势默认关闭。用户启用后，手势为 `Option` + 双指下滑。
-每项显示当前可用状态。
+屏幕、电源、合盖和睡眠的运行控制不在 Settings 中出现。
+这些控制由 Monitor 的「屏幕与电源」入口统一管理。
+
+## 搜索与导航
 
 搜索框放在系统工具栏。
-搜索框使用原生 `NSSearchField`。
-工具栏只显示一个搜索框。
-搜索结果浮在当前分页上方。
-用户选择搜索结果后，窗口切换到对应分页并滚动到目标行。
+搜索只返回仍然存在的 Settings 行，并按分类顺序排列。
+选择结果后，窗口切到目标分类、滚动到目标行并短暂高亮。
+
+左侧使用原生 `List` 的 sidebar 样式。
+方向键、选中态与 VoiceOver 语义由系统提供。
+分类行使用系统图标和合同导航文案。
+减少动态效果时，高亮只显示描边，不播放闪烁或位移动画。
 
 ## Liquid Glass 边界
 
@@ -53,9 +60,10 @@ Liquid Glass 只用于系统工具栏、搜索框和标准交互控件。
 
 ## 依据
 
+- [ADR-0036](../adr/adr-0036-settings-screen-power-information-architecture.md)
+- [跨平台产品规格](cross-platform-product.md)
 - [Apple HIG: Settings](https://developer.apple.com/design/human-interface-guidelines/settings)
 - [Apple HIG: Materials](https://developer.apple.com/design/human-interface-guidelines/materials)
 - [Apple HIG: Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars)
 - [Apple HIG: Designing for macOS](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos)
 - [SwiftUI Settings](https://developer.apple.com/documentation/swiftui/settings)
-- [Applying Liquid Glass to custom views](https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views)

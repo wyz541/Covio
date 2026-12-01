@@ -288,11 +288,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
-        if let path = ProcessInfo.processInfo.environment["COVIO_SETTINGS_UPDATE_RENDER"],
+        if let path = ProcessInfo.processInfo.environment["COVIO_SETTINGS_RENDER"]
+            ?? ProcessInfo.processInfo.environment["COVIO_SETTINGS_UPDATE_RENDER"],
            !path.isEmpty
         {
             Task { @MainActor in
-                exit(await SettingsUpdatePreviewRenderer.render(to: path) ? 0 : 1)
+                exit(await SettingsWindowPreviewRenderer.render(to: path) ? 0 : 1)
             }
             return
         }
@@ -411,7 +412,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .agent:
                 return self.showSettingsWindow(section: .assistant)
             case .settings:
-                return self.showSettingsWindow(section: .overview)
+                return self.showSettingsWindow(section: .general)
             case .now, .clipboard, .files, .devices:
                 guard self.shell.workbench.open(pane.hubTab) else { return false }
                 self.shell.show()

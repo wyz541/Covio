@@ -1,66 +1,63 @@
 import Foundation
 
-/// 设置页签里的六个分节。
+/// 设置窗口左侧的五个长期分类。
 ///
-/// 名称与顺序来自设计合同的导航文案。
-/// 每节的标题与说明来自 `copy/page/*/title` 与 `copy/page/*/summary`。
+/// 名称与顺序来自设计合同：
+/// - `copy/settings/nav/*` 是导航文案。
+/// - `copy/settings/page/*/title` 与 `summary` 是右侧页头。
 ///
-/// 切换由原生 Settings 工具栏驱动，状态住在 `HubChromeModel.settingsSection`。
+/// 当前选中的分类住在 `HubChromeModel.settingsSection`。窗口重新打开时
+/// 沿用同一个选择，并写入用户偏好供下次启动恢复。
 enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
-    case overview
-    case battery
-    case idle
+    case general
+    case workbench
     case clipboard
     case assistant
-    case general
+    case updatesAbout = "updates-about"
 
     var id: String { rawValue }
 
-    /// 分节导航上的短名称。合同 `copy/nav/*`。
+    /// 左侧导航上的短名称。合同 `copy/settings/nav/*`。
     var navTitle: LocalizedCopy {
         switch self {
-        case .overview: ContractCopy.copyNavOverview
-        case .battery: ContractCopy.copyNavBattery
-        case .idle: ContractCopy.copyNavIdle
-        case .clipboard: ContractCopy.copyNavClipboard
-        case .assistant: ContractCopy.copySettingsAssistant
-        case .general: ContractCopy.copyNavGeneral
+        case .general: ContractCopy.copySettingsNavGeneral
+        case .workbench: ContractCopy.copySettingsNavWorkbench
+        case .clipboard: ContractCopy.copySettingsNavClipboard
+        case .assistant: ContractCopy.copySettingsNavAssistant
+        case .updatesAbout: ContractCopy.copySettingsNavUpdatesAbout
         }
     }
 
-    /// 页标题。合同 `copy/page/*/title`。
+    /// 右侧页标题。合同 `copy/settings/page/*/title`。
     var pageTitle: LocalizedCopy {
         switch self {
-        case .overview: ContractCopy.copyPageOverviewTitle
-        case .battery: ContractCopy.copyPageBatteryTitle
-        case .idle: ContractCopy.copyPageIdleTitle
-        case .clipboard: ContractCopy.copyPageClipboardTitle
-        case .assistant: ContractCopy.copySettingsAssistant
-        case .general: ContractCopy.copyPageGeneralTitle
+        case .general: ContractCopy.copySettingsPageGeneralTitle
+        case .workbench: ContractCopy.copySettingsPageWorkbenchTitle
+        case .clipboard: ContractCopy.copySettingsPageClipboardTitle
+        case .assistant: ContractCopy.copySettingsPageAssistantTitle
+        case .updatesAbout: ContractCopy.copySettingsPageUpdatesAboutTitle
         }
     }
 
-    /// 页说明。合同 `copy/page/*/summary`。
+    /// 右侧页说明。合同 `copy/settings/page/*/summary`。
     var pageSummary: LocalizedCopy {
         switch self {
-        case .overview: ContractCopy.copyPageOverviewSummary
-        case .battery: ContractCopy.copyPageBatterySummary
-        case .idle: ContractCopy.copyPageIdleSummary
-        case .clipboard: ContractCopy.copyPageClipboardSummary
-        case .assistant: ContractCopy.copyHubTabAgentSummary
-        case .general: ContractCopy.copyPageGeneralSummary
+        case .general: ContractCopy.copySettingsPageGeneralSummary
+        case .workbench: ContractCopy.copySettingsPageWorkbenchSummary
+        case .clipboard: ContractCopy.copySettingsPageClipboardSummary
+        case .assistant: ContractCopy.copySettingsPageAssistantSummary
+        case .updatesAbout: ContractCopy.copySettingsPageUpdatesAboutSummary
         }
     }
 
-    /// 设置工具栏使用的系统图标。
+    /// 左侧分类图标。
     var symbolName: String {
         switch self {
-        case .overview: "switch.2"
-        case .battery: "battery.50percent"
-        case .idle: "moon.zzz"
+        case .general: "gearshape"
+        case .workbench: "rectangle.3.group"
         case .clipboard: "doc.on.clipboard"
         case .assistant: "sparkles"
-        case .general: "gearshape"
+        case .updatesAbout: "arrow.triangle.2.circlepath"
         }
     }
 }

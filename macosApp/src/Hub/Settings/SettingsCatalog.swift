@@ -6,18 +6,16 @@ import Foundation
 /// 目录表与各页的 `.settingsRowAnchor(_:)` 都引用这里的常量，
 /// 所以字符串不会两处各写一遍。
 enum SettingsRowID {
-    // 概览
-    static let overviewMaster = "overview.master"
+    // 通用
+    static let generalLanguage = "general.language"
+    static let generalLogin = "general.login"
+    static let generalNotifications = "general.notifications"
 
-    // 电池
-    static let batteryEnabled = "battery.enabled"
-    static let batteryCapacity = "battery.capacity"
-    static let batteryTime = "battery.time"
-
-    // 闲置
-    static let idlePrevent = "idle.prevent"
-    static let idleCharging = "idle.charging"
-    static let idleCancel = "idle.cancel"
+    // 工作台
+    static let workbenchMaster = "workbench.master"
+    static let workbenchTriggerShortcut = "workbench.trigger.shortcut"
+    static let workbenchTriggerGesture = "workbench.trigger.gesture"
+    static let workbenchTriggerTopEdge = "workbench.trigger.top-edge"
 
     // 剪贴板
     static let clipboardEnabled = "clipboard.enabled"
@@ -28,26 +26,18 @@ enum SettingsRowID {
     static let assistantModel = "assistant.local-model"
     static let assistantExternalAgent = "assistant.external-agent"
 
-    // 通用
-    static let generalDarkWake = "general.darkwake"
-    static let generalSleepMode = "general.sleep-mode"
-    static let generalLanguage = "general.language"
-    static let generalLogin = "general.login"
-    static let generalNotifications = "general.notifications"
-    static let generalTriggerShortcut = "general.trigger.shortcut"
-    static let generalTriggerGesture = "general.trigger.gesture"
-    static let generalTriggerTopEdge = "general.trigger.top-edge"
-    static let generalUpdates = "general.updates"
-    static let generalVersion = "general.version"
-    static let generalLogs = "general.logs"
-    static let generalReset = "general.reset"
+    // 更新与关于
+    static let updatesAboutUpdates = "updates-about.updates"
+    static let updatesAboutVersion = "updates-about.version"
+    static let updatesAboutLogs = "updates-about.logs"
+    static let updatesAboutReset = "updates-about.reset"
 }
 
 /// 一条可搜索的设置项。
 struct SettingsCatalogEntry: Sendable, Equatable {
     /// 行锚点。与页面上 `.settingsRowAnchor(_:)` 的值一致。
     let rowID: String
-    /// 所属分节。跳转时切到这一节。
+    /// 所属分类。跳转时切到这一分类。
     let section: SettingsSection
     /// 行标题。合同 `copy/*`。
     let title: LocalizedCopy
@@ -66,63 +56,72 @@ struct SettingsCatalogEntry: Sendable, Equatable {
 /// `SettingsCatalogTests` 会检查锚点不重复、每节都有行。
 enum SettingsCatalog {
     static let entries: [SettingsCatalogEntry] =
-        overview + battery + idle + clipboard + assistant + general
+        general + workbench + clipboard + assistant + updatesAbout
 
-    private static let overview: [SettingsCatalogEntry] = [
+    private static let general: [SettingsCatalogEntry] = [
         SettingsCatalogEntry(
-            rowID: SettingsRowID.overviewMaster,
-            section: .overview,
+            rowID: SettingsRowID.generalLanguage,
+            section: .general,
+            title: ContractCopy.copyGeneralLanguage,
+            summary: ContractCopy.copySettingsPageGeneralSummary,
+            keywords: [
+                "language", "locale", "system", "english", "chinese",
+                "语言", "系统语言", "跟随系统", "英文", "中文",
+            ]
+        ),
+        SettingsCatalogEntry(
+            rowID: SettingsRowID.generalLogin,
+            section: .general,
+            title: ContractCopy.copyGeneralLaunchAtLogin,
+            summary: nil,
+            keywords: ["login", "startup", "boot", "登录", "开机", "自启"]
+        ),
+        SettingsCatalogEntry(
+            rowID: SettingsRowID.generalNotifications,
+            section: .general,
+            title: ContractCopy.copyGeneralNotifications,
+            summary: nil,
+            keywords: ["notification", "alert", "通知", "提醒"]
+        ),
+    ]
+
+    private static let workbench: [SettingsCatalogEntry] = [
+        SettingsCatalogEntry(
+            rowID: SettingsRowID.workbenchMaster,
+            section: .workbench,
             title: ContractCopy.copyOverviewRulesMaster,
-            summary: ContractCopy.copyPageOverviewSummary,
-            keywords: ["master", "rules", "enable", "总开关", "主控", "规则", "启用"]
-        ),
-    ]
-
-    private static let battery: [SettingsCatalogEntry] = [
-        SettingsCatalogEntry(
-            rowID: SettingsRowID.batteryEnabled,
-            section: .battery,
-            title: ContractCopy.copyBatteryEnabled,
-            summary: ContractCopy.copyPageBatterySummary,
-            keywords: ["battery", "low", "power", "电池", "低电量"]
+            summary: ContractCopy.copySettingsPageWorkbenchSummary,
+            keywords: ["covio", "master", "rules", "enable", "总开关", "主控", "规则", "启用"]
         ),
         SettingsCatalogEntry(
-            rowID: SettingsRowID.batteryCapacity,
-            section: .battery,
-            title: ContractCopy.copyBatteryCapacityThreshold,
-            summary: nil,
-            keywords: ["battery", "capacity", "percent", "threshold", "电池", "容量", "百分比", "阈值"]
+            rowID: SettingsRowID.workbenchTriggerShortcut,
+            section: .workbench,
+            title: ContractCopy.copyGeneralTriggerShortcut,
+            summary: ContractCopy.copyGeneralSectionTriggers,
+            keywords: [
+                "trigger", "global", "shortcut", "hotkey", "keyboard",
+                "触发", "全局", "快捷键", "键盘",
+            ]
         ),
         SettingsCatalogEntry(
-            rowID: SettingsRowID.batteryTime,
-            section: .battery,
-            title: ContractCopy.copyBatteryTimeThreshold,
-            summary: nil,
-            keywords: ["battery", "time", "remaining", "minutes", "电池", "剩余", "时间", "分钟"]
-        ),
-    ]
-
-    private static let idle: [SettingsCatalogEntry] = [
-        SettingsCatalogEntry(
-            rowID: SettingsRowID.idlePrevent,
-            section: .idle,
-            title: ContractCopy.copyIdlePreventIdle,
-            summary: ContractCopy.copyPageIdleSummary,
-            keywords: ["idle", "display", "prevent", "sleep", "闲置", "阻止", "息屏"]
+            rowID: SettingsRowID.workbenchTriggerGesture,
+            section: .workbench,
+            title: ContractCopy.copyGeneralTriggerGesture,
+            summary: ContractCopy.copyGeneralTriggerSwipeDown,
+            keywords: [
+                "trigger", "gesture", "trackpad", "swipe", "two finger", "option", "⌥",
+                "触发", "手势", "触控板", "双指", "下滑", "Option", "⌥",
+            ]
         ),
         SettingsCatalogEntry(
-            rowID: SettingsRowID.idleCharging,
-            section: .idle,
-            title: ContractCopy.copyIdleWhileCharging,
-            summary: nil,
-            keywords: ["idle", "charging", "power", "闲置", "充电"]
-        ),
-        SettingsCatalogEntry(
-            rowID: SettingsRowID.idleCancel,
-            section: .idle,
-            title: ContractCopy.copyIdleCancelAfter,
-            summary: nil,
-            keywords: ["idle", "cancel", "timer", "auto", "闲置", "取消", "定时", "自动"]
+            rowID: SettingsRowID.workbenchTriggerTopEdge,
+            section: .workbench,
+            title: ContractCopy.copyGeneralTriggerTopEdge,
+            summary: ContractCopy.copyGeneralTriggerFooter,
+            keywords: [
+                "trigger", "top edge", "hover", "pointer",
+                "触发", "顶边", "顶部边缘", "悬停", "指针",
+            ]
         ),
     ]
 
@@ -170,78 +169,10 @@ enum SettingsCatalog {
         ),
     ]
 
-    private static let general: [SettingsCatalogEntry] = [
+    private static let updatesAbout: [SettingsCatalogEntry] = [
         SettingsCatalogEntry(
-            rowID: SettingsRowID.generalDarkWake,
-            section: .general,
-            title: ContractCopy.copyGeneralDarkwake,
-            summary: ContractCopy.copyPageGeneralSummary,
-            keywords: ["darkwake", "wake", "log", "深色唤醒", "唤醒", "日志"]
-        ),
-        SettingsCatalogEntry(
-            rowID: SettingsRowID.generalSleepMode,
-            section: .general,
-            title: ContractCopy.copyGeneralSleepMode,
-            summary: nil,
-            keywords: ["hibernate", "hibernatemode", "sleep", "休眠", "睡眠", "模式"]
-        ),
-        SettingsCatalogEntry(
-            rowID: SettingsRowID.generalLanguage,
-            section: .general,
-            title: ContractCopy.copyGeneralLanguage,
-            summary: nil,
-            keywords: [
-                "language", "locale", "system", "english", "chinese",
-                "语言", "系统语言", "跟随系统", "英文", "中文",
-            ]
-        ),
-        SettingsCatalogEntry(
-            rowID: SettingsRowID.generalLogin,
-            section: .general,
-            title: ContractCopy.copyGeneralLaunchAtLogin,
-            summary: nil,
-            keywords: ["login", "startup", "boot", "登录", "开机", "自启"]
-        ),
-        SettingsCatalogEntry(
-            rowID: SettingsRowID.generalNotifications,
-            section: .general,
-            title: ContractCopy.copyGeneralNotifications,
-            summary: nil,
-            keywords: ["notification", "alert", "通知", "提醒"]
-        ),
-        SettingsCatalogEntry(
-            rowID: SettingsRowID.generalTriggerShortcut,
-            section: .general,
-            title: ContractCopy.copyGeneralTriggerShortcut,
-            summary: ContractCopy.copyGeneralSectionTriggers,
-            keywords: [
-                "trigger", "global", "shortcut", "hotkey", "keyboard",
-                "触发", "全局", "快捷键", "键盘",
-            ]
-        ),
-        SettingsCatalogEntry(
-            rowID: SettingsRowID.generalTriggerGesture,
-            section: .general,
-            title: ContractCopy.copyGeneralTriggerGesture,
-            summary: ContractCopy.copyGeneralTriggerSwipeDown,
-            keywords: [
-                "trigger", "gesture", "trackpad", "swipe", "two finger", "option", "⌥",
-                "触发", "手势", "触控板", "双指", "下滑", "Option", "⌥",
-            ]
-        ),
-        SettingsCatalogEntry(
-            rowID: SettingsRowID.generalTriggerTopEdge,
-            section: .general,
-            title: ContractCopy.copyGeneralTriggerTopEdge,
-            summary: ContractCopy.copyGeneralTriggerFooter,
-            keywords: [
-                "trigger", "top edge", "hover", "pointer",
-                "触发", "顶边", "顶部边缘", "悬停", "指针",
-            ]
-        ),
-        SettingsCatalogEntry(
-            rowID: SettingsRowID.generalUpdates,
-            section: .general,
+            rowID: SettingsRowID.updatesAboutUpdates,
+            section: .updatesAbout,
             title: ContractCopy.copyGeneralCheckUpdates,
             summary: ContractCopy.copyGeneralUpdateAutomatic,
             keywords: [
@@ -250,8 +181,8 @@ enum SettingsCatalog {
             ]
         ),
         SettingsCatalogEntry(
-            rowID: SettingsRowID.generalVersion,
-            section: .general,
+            rowID: SettingsRowID.updatesAboutVersion,
+            section: .updatesAbout,
             title: ContractCopy.copyGeneralVersionTitle,
             summary: nil,
             keywords: [
@@ -260,15 +191,15 @@ enum SettingsCatalog {
             ]
         ),
         SettingsCatalogEntry(
-            rowID: SettingsRowID.generalLogs,
-            section: .general,
+            rowID: SettingsRowID.updatesAboutLogs,
+            section: .updatesAbout,
             title: ContractCopy.copyHubLogView,
             summary: nil,
             keywords: ["log", "export", "diagnose", "日志", "导出", "诊断"]
         ),
         SettingsCatalogEntry(
-            rowID: SettingsRowID.generalReset,
-            section: .general,
+            rowID: SettingsRowID.updatesAboutReset,
+            section: .updatesAbout,
             title: ContractCopy.copyGeneralClearConfig,
             summary: ContractCopy.copyDialogResetBody,
             keywords: ["reset", "clear", "default", "重置", "清除", "默认"]
