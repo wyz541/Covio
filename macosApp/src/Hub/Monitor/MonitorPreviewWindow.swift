@@ -473,6 +473,72 @@ enum PowerPreviewRenderer {
     }
 }
 
+@MainActor
+struct ScreenPowerPreviewRoot: View {
+    let model: any PowerManagementModel
+    let width: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        ScreenPowerControlPanel(
+            model: model,
+            onClose: {},
+            panelHeightOverride: max(520, height - 48)
+        )
+            .padding(24)
+            .background(MacTheme.canvas)
+            .frame(width: width, height: height)
+    }
+}
+
+@MainActor
+enum ScreenPowerPreviewRenderer {
+    static func render(to path: String) async -> Bool {
+        let appearance = ProcessInfo.processInfo.environment["COVIO_FORCE_APPEARANCE"]?
+            .lowercased()
+        let dark = appearance == "dark" ||
+            ProcessInfo.processInfo.environment["AppleInterfaceStyle"]?.lowercased() == "dark"
+        let colorScheme: ColorScheme = dark ? .dark : .light
+        let preserveGlass = ProcessInfo.processInfo.environment["COVIO_POWER_RENDER_GLASS"] == "1"
+        let dynamicType: DynamicTypeSize =
+            ProcessInfo.processInfo.environment["COVIO_POWER_RENDER_DYNAMIC_TYPE"] == "accessibility3"
+                ? .accessibility3
+                : .large
+        let width = Double(
+            ProcessInfo.processInfo.environment["COVIO_SCREEN_POWER_RENDER_WIDTH"] ?? ""
+        ) ?? 688
+        let height = Double(
+            ProcessInfo.processInfo.environment["COVIO_SCREEN_POWER_RENDER_HEIGHT"] ?? ""
+        ) ?? 808
+        let model = PowerPreviewModel()
+        if ProcessInfo.processInfo.environment["COVIO_SCREEN_POWER_PREVIEW_CLOSED"] == "1" {
+            var observation = model.observation
+            observation.lidState = .closed
+            model.observation = observation
+            model.snapshot.observation = observation
+            model.decision.preventLidSleep = true
+            model.decision.appliedLeaseLevel = .closedLid
+            model.decision.activeLeaseIds = ["screen-power-preview"]
+            model.decision.automaticRuleApplied = true
+            model.snapshot.sleepDisabled = true
+            model.snapshot.covioOwnsSleepDisabled = true
+        }
+        return await MonitorFanPreviewSnapshot.write(
+            ScreenPowerPreviewRoot(
+                model: model,
+                width: width,
+                height: height
+            )
+            .environment(\.colorScheme, colorScheme)
+            .environment(\.dynamicTypeSize, dynamicType),
+            size: CGSize(width: width, height: height),
+            path: path,
+            dark: dark,
+            glassMode: preserveGlass ? nil : .material
+        )
+    }
+}
+
 enum MonitorPowerPreviewFixtures {
     static let power = MonitorSnapshot.Power(
         supply: .adapter,

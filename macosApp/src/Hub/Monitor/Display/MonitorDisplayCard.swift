@@ -72,6 +72,7 @@ struct MonitorDisplayCard: View {
     @State private var detailsPresented = false
     @State private var popoverID = UUID().uuidString
     @FocusState private var isFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: toggleDetails) {
@@ -143,12 +144,21 @@ struct MonitorDisplayCard: View {
             setDetailsPresented(false)
         }
         .popover(isPresented: $detailsPresented, arrowEdge: .trailing) {
-            MonitorDisplayDetailPanel(
-                display: display,
-                language: language,
-                powerModel: powerModel,
-                onClose: { setDetailsPresented(false) }
-            )
+            Group {
+                if let powerModel {
+                    ScreenPowerControlPanel(
+                        model: powerModel,
+                        onClose: { setDetailsPresented(false) }
+                    )
+                } else {
+                    MonitorDisplayDetailPanel(
+                        display: display,
+                        language: language,
+                        powerModel: nil,
+                        onClose: { setDetailsPresented(false) }
+                    )
+                }
+            }
             .onAppear {
                 popoverCoordinator?.setPresented(true, id: popoverID)
             }
@@ -201,7 +211,10 @@ struct MonitorDisplayCard: View {
                 .font(.system(size: 8, weight: .bold))
                 .foregroundStyle(accent)
                 .rotationEffect(detailsPresented ? .degrees(90) : .zero)
-                .animation(.easeInOut(duration: 0.22), value: detailsPresented)
+                .animation(
+                    reduceMotion ? nil : .easeInOut(duration: 0.22),
+                    value: detailsPresented
+                )
         }
         .font(.system(size: 9, weight: .medium))
         .frame(height: 12)

@@ -4,10 +4,10 @@ enum PowerSessionPresentation {
     static let availableModes: [PowerRuntime.SessionMode] = [.system, .display]
 }
 
-/// `Monitor` 页签 Power card 第三段浮层中的电源管理面。
+/// Compatibility wrapper for the shared Screen & Power control surface.
 ///
-/// 所有值都来自 `AppRuntime.powerRuntime`。布局按 macOS 设置页的阅读顺序组织：
-/// 当前状态、当前会话、规则、历史。状态块不参与设置动作，规则只在自己的分组内解释。
+/// Both Monitor cards present `ScreenPowerControlPanel`; this wrapper keeps the
+/// existing preview and test entry points on the same content implementation.
 struct PowerManagementView: View {
     let model: any PowerManagementModel
 
@@ -31,19 +31,7 @@ struct PowerManagementView: View {
     }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: MacTheme.space4) {
-                statusCard
-                sessionCard
-                rulesCard
-                historyCard
-            }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .padding(.bottom, MacTheme.space5)
-        }
-        .scrollIndicators(.automatic)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .accessibilityElement(children: .contain)
+        ScreenPowerControlsContent(model: model)
     }
 
     // MARK: - 当前供电
