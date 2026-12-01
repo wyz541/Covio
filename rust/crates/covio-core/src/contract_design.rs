@@ -5,7 +5,7 @@
 #[rustfmt::skip]
 pub const SCHEMA_VERSION: &str = "1.5.0";
 #[rustfmt::skip]
-pub const UPDATED_AT: &str = "2026-11-12";
+pub const UPDATED_AT: &str = "2026-12-01";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[rustfmt::skip]
@@ -720,7 +720,7 @@ pub const MOTION_TOKENS: [MotionToken; 11] = [
 ];
 
 #[rustfmt::skip]
-pub static COPY_ENTRIES: [CopyEntry; 979] = [
+pub static COPY_ENTRIES: [CopyEntry; 1002] = [
     CopyEntry { key: "copy/agent/action-cancelled", en: "Local action cancelled.", zh_hans: "本地操作已取消。" },
     CopyEntry { key: "copy/agent/action-completed", en: "Local action completed.", zh_hans: "本地操作已完成。" },
     CopyEntry { key: "copy/agent/action-failed", en: "Local action failed.", zh_hans: "本地操作失败。" },
@@ -1621,7 +1621,30 @@ pub static COPY_ENTRIES: [CopyEntry; 979] = [
     CopyEntry { key: "copy/power/status/low-power-mode", en: "Low Power Mode", zh_hans: "低电量模式" },
     CopyEntry { key: "copy/power/status/no-external-display", en: "None", zh_hans: "无" },
     CopyEntry { key: "copy/power/status/not-connected", en: "Not connected", zh_hans: "未连接" },
+    CopyEntry { key: "copy/screen-power/close-controls", en: "Close Screen & Power", zh_hans: "关闭屏幕与电源" },
+    CopyEntry { key: "copy/screen-power/current-state-title", en: "Current state", zh_hans: "当前状态" },
+    CopyEntry { key: "copy/screen-power/lid-closed-title", en: "Lid closed", zh_hans: "合盖时" },
+    CopyEntry { key: "copy/screen-power/lid-open-title", en: "Lid open", zh_hans: "开盖时" },
+    CopyEntry { key: "copy/screen-power/open-controls", en: "Open Screen & Power", zh_hans: "打开屏幕与电源" },
+    CopyEntry { key: "copy/screen-power/search-hint", en: "Open Monitor · Screen & Power", zh_hans: "打开 Monitor · 屏幕与电源" },
+    CopyEntry { key: "copy/screen-power/summary", en: "Current device state and the rules for lid-open and lid-closed behavior.", zh_hans: "查看当前设备状态，以及开盖和合盖时的运行规则。" },
+    CopyEntry { key: "copy/screen-power/title", en: "Screen & Power", zh_hans: "屏幕与电源" },
     CopyEntry { key: "copy/settings/assistant", en: "Assistant", zh_hans: "助手" },
+    CopyEntry { key: "copy/settings/nav/assistant", en: "Assistant", zh_hans: "助手" },
+    CopyEntry { key: "copy/settings/nav/clipboard", en: "Clipboard", zh_hans: "剪贴板" },
+    CopyEntry { key: "copy/settings/nav/general", en: "General", zh_hans: "通用" },
+    CopyEntry { key: "copy/settings/nav/updates-about", en: "Updates & About", zh_hans: "更新与关于" },
+    CopyEntry { key: "copy/settings/nav/workbench", en: "Workbench", zh_hans: "工作台" },
+    CopyEntry { key: "copy/settings/page/assistant/summary", en: "Choose local models and external agents.", zh_hans: "选择本地模型和外部 Agent。" },
+    CopyEntry { key: "copy/settings/page/assistant/title", en: "Assistant", zh_hans: "助手" },
+    CopyEntry { key: "copy/settings/page/clipboard/summary", en: "Manage clipboard history and shortcuts.", zh_hans: "管理剪贴板历史和快捷键。" },
+    CopyEntry { key: "copy/settings/page/clipboard/title", en: "Clipboard", zh_hans: "剪贴板" },
+    CopyEntry { key: "copy/settings/page/general/summary", en: "Control startup, language, and notifications.", zh_hans: "管理启动、语言和通知。" },
+    CopyEntry { key: "copy/settings/page/general/title", en: "General", zh_hans: "通用" },
+    CopyEntry { key: "copy/settings/page/updates-about/summary", en: "Check for updates and review version, logs, and reset actions.", zh_hans: "检查更新，并查看版本、日志和重置操作。" },
+    CopyEntry { key: "copy/settings/page/updates-about/title", en: "Updates & About", zh_hans: "更新与关于" },
+    CopyEntry { key: "copy/settings/page/workbench/summary", en: "Control Covio and Workbench triggers.", zh_hans: "管理 Covio 总开关和工作台触发方式。" },
+    CopyEntry { key: "copy/settings/page/workbench/title", en: "Workbench", zh_hans: "工作台" },
     CopyEntry { key: "copy/settings/search-placeholder", en: "Search settings", zh_hans: "搜索设置" },
     CopyEntry { key: "copy/state/cancel", en: "Cancel", zh_hans: "取消" },
     CopyEntry { key: "copy/state/component/toolbar/default/disabled", en: "Disabled", zh_hans: "禁用" },
