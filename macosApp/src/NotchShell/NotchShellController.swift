@@ -324,7 +324,12 @@ final class NotchShellController {
 
     private var pointerIsInsideHubPanel: Bool {
         guard let hubPanel else { return false }
-        return hubPanel.frame.contains(pointerLocation())
+        let point = pointerLocation()
+        let frame = hubPanel.frame
+        // `CGRect.contains` 排除 maxX / maxY。热区上沿与面板顶边重合时，
+        // 指针贴住屏幕顶部会被误判成在面板外，导致热区反复触发开合。
+        return point.x >= frame.minX && point.x <= frame.maxX
+            && point.y >= frame.minY && point.y <= frame.maxY
     }
 
     /// 热区报的「离开」要不要转给状态机。

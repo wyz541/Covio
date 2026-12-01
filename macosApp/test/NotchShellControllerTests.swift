@@ -122,6 +122,27 @@ final class NotchShellControllerTests: XCTestCase {
         waitUntil("展开后应该进入 ACTIVE") { controller.state == .active }
     }
 
+    /// 指针贴住面板顶边也算在面板里，不能在展开瞬间走 EXIT。
+    ///
+    /// 热区上沿与展开面板的顶边重合。鼠标停在热区最上沿并横向移动时，
+    /// `CGRect.contains` 会排除 `maxY`，把这次进入误判成指针已在面板外，随后热区
+    /// 重新露出又触发进入，形成展开/收起循环。
+    func testHoverAtTheTopEdgeOpensOnceAndRemainsActive() throws {
+        let screen = try XCTUnwrap(NSScreen.main)
+        let rect = ScreenGeometry(screen: screen).expandedRect
+        let point = CGPoint(x: rect.midX, y: rect.maxY)
+        let controller = NotchShellController(pointerLocation: { point })
+        controller.start()
+        defer { controller.stop() }
+
+        controller.show()
+        XCTAssertEqual(controller.state, .hover, "贴住顶边进入时应开始展开，而不是立刻退出")
+
+        waitUntil("贴住顶边展开后应该进入 ACTIVE") { controller.state == .active }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
+        XCTAssertEqual(controller.state, .active, "指针不动时不应再次触发展开/收起")
+    }
+
     /// 页签和编辑模式只改变内容，不改变固定外壳。
     func testPaneAndEditingChangesKeepThePanelFrame() throws {
         let controller = try controllerWithPointerInsideHub()
