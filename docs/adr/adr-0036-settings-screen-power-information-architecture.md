@@ -1,6 +1,6 @@
 # ADR-0036：Settings 与「屏幕与电源」的信息架构
 
-- Status：proposed
+- Status：accepted
 - Kind：architecture
 - Date：2026-12-01
 - Supersedes：none
