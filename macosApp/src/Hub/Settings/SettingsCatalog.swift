@@ -31,6 +31,7 @@ enum SettingsRowID {
     static let updatesAboutVersion = "updates-about.version"
     static let updatesAboutLogs = "updates-about.logs"
     static let updatesAboutReset = "updates-about.reset"
+
 }
 
 /// 一条可搜索的设置项。

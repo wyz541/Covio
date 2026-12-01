@@ -66,7 +66,21 @@ struct CovioSettingsView: View {
                     text: $chrome.searchText,
                     placeholder: ContractCopy.copySettingsSearchPlaceholder.text(
                         for: runtime.language
-                    )
+                    ),
+                    onMoveSelection: { offset in
+                        chrome.moveSearchSelection(
+                            by: offset,
+                            language: runtime.language,
+                            scope: .settings
+                        )
+                    },
+                    onSubmit: {
+                        guard let hit = chrome.selectedSearchHit(
+                            language: runtime.language,
+                            scope: .settings
+                        ) else { return }
+                        chrome.reveal(hit)
+                    }
                 )
                 .frame(width: 220, height: 24)
             }
@@ -144,7 +158,11 @@ private struct SettingsDetailPane: View {
                 }
 
                 if isSearching {
-                    SettingsSearchResults(chrome: chrome, language: runtime.language) { hit in
+                    SettingsSearchResults(
+                        chrome: chrome,
+                        language: runtime.language,
+                        scope: .settings
+                    ) { hit in
                         chrome.reveal(hit)
                     }
                     .frame(maxWidth: 620, alignment: .leading)
@@ -215,6 +233,8 @@ struct SettingsPageHeader: View {
 struct SettingsSearchField: NSViewRepresentable {
     @Binding var text: String
     let placeholder: String
+    var onMoveSelection: (Int) -> Void = { _ in }
+    var onSubmit: () -> Void = {}
 
     func makeCoordinator() -> Coordinator {
         Coordinator(parent: self)
@@ -257,13 +277,25 @@ struct SettingsSearchField: NSViewRepresentable {
             textView: NSTextView,
             doCommandBy commandSelector: Selector
         ) -> Bool {
-            guard commandSelector == #selector(NSResponder.cancelOperation(_:)) else {
+            switch commandSelector {
+            case #selector(NSResponder.moveDown(_:)):
+                parent.onMoveSelection(1)
+                return true
+            case #selector(NSResponder.moveUp(_:)):
+                parent.onMoveSelection(-1)
+                return true
+            case #selector(NSResponder.insertNewline(_:)),
+                 #selector(NSResponder.insertLineBreak(_:)):
+                parent.onSubmit()
+                return true
+            case #selector(NSResponder.cancelOperation(_:)):
+                parent.text = ""
+                control.stringValue = ""
+                control.window?.makeFirstResponder(nil)
+                return true
+            default:
                 return false
             }
-            parent.text = ""
-            control.stringValue = ""
-            control.window?.makeFirstResponder(nil)
-            return true
         }
     }
 }

@@ -87,6 +87,44 @@ final class SettingsCatalogTests: XCTestCase {
             )
         }
     }
+
+    /// Workbench 搜索只给 Monitor 的屏幕与电源一个入口。
+    func testWorkbenchScreenPowerTermsReturnOneResult() {
+        let terms = [
+            "screen", "power", "closed lid", "sleep",
+            "屏幕", "电源", "合盖", "睡眠",
+        ]
+        for term in terms {
+            let hits = SettingsSearchIndex.search(
+                term,
+                language: .simplifiedChinese,
+                scope: .workbench
+            )
+            XCTAssertEqual(hits.map(\.id), [SettingsSearchResultID.screenPower], term)
+            XCTAssertEqual(hits.first?.locationTitle, ContractCopy.copyHubTabDevices, term)
+        }
+    }
+
+    /// 搜索词决定共享控制面打开后停在哪个分组。
+    func testScreenPowerSearchMapsTermsToTheirControlTarget() throws {
+        func target(_ query: String) throws -> ScreenPowerControlTarget {
+            let hit = try XCTUnwrap(
+                SettingsSearchIndex.search(query, language: .english, scope: .workbench).first
+            )
+            guard case let .screenPower(target) = hit.destination else {
+                XCTFail("\(query) 没有路由到 Screen & Power")
+                return .currentState
+            }
+            return target
+        }
+
+        XCTAssertEqual(try target("screen"), .currentState)
+        XCTAssertEqual(try target("power"), .currentState)
+        XCTAssertEqual(try target("sleep"), .lidOpen)
+        XCTAssertEqual(try target("closed lid"), .lidClosed)
+        XCTAssertEqual(try target("合盖"), .lidClosed)
+        XCTAssertEqual(try target("睡眠"), .lidOpen)
+    }
 }
 
 /// 搜索索引。
@@ -233,8 +271,12 @@ final class SettingsSearchIndexTests: XCTestCase {
         let hits = SettingsSearchIndex.search("language", language: .english)
         XCTAssertFalse(hits.isEmpty)
         for hit in hits {
-            XCTAssertEqual(hit.section, hit.entry.section)
             XCTAssertEqual(hit.id, hit.rowID)
+            guard case let .setting(section, rowID) = hit.destination else {
+                return XCTFail("\(hit.rowID) 应该跳到 Settings")
+            }
+            XCTAssertEqual(rowID, hit.rowID)
+            XCTAssertEqual(section, .general)
         }
     }
 }

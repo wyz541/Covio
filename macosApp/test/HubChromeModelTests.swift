@@ -136,4 +136,71 @@ final class HubChromeModelTests: XCTestCase {
         XCTAssertEqual(chrome.settingsSection, .workbench)
         XCTAssertEqual(chrome.searchText, "语言")
     }
+
+    // MARK: - 搜索结果键盘
+
+    func testArrowKeysSelectSearchResultsAndEnterUsesTheSelection() throws {
+        let chrome = makeChrome()
+        chrome.searchText = "e"
+
+        chrome.moveSearchSelection(by: 1, language: .english, scope: .settings)
+        let first = try XCTUnwrap(chrome.searchSelectionID)
+        XCTAssertEqual(
+            chrome.selectedSearchHit(language: .english, scope: .settings)?.id,
+            first
+        )
+
+        chrome.moveSearchSelection(by: 1, language: .english, scope: .settings)
+        XCTAssertNotEqual(chrome.searchSelectionID, first)
+        XCTAssertEqual(
+            chrome.selectedSearchHit(language: .english, scope: .settings)?.id,
+            chrome.searchSelectionID
+        )
+    }
+
+    func testChangingTheQueryResetsTheKeyboardSelection() {
+        let chrome = makeChrome()
+        chrome.searchText = "e"
+        chrome.moveSearchSelection(by: 1, language: .english, scope: .settings)
+        XCTAssertNotNil(chrome.searchSelectionID)
+
+        chrome.searchText = "en"
+
+        XCTAssertNil(chrome.searchSelectionID)
+        XCTAssertEqual(
+            chrome.selectedSearchHit(language: .english, scope: .settings)?.id,
+            chrome.results(language: .english, scope: .settings).first?.id,
+            "没有键盘选中项时 Enter 默认打开第一条"
+        )
+    }
+
+    func testWorkbenchKeyboardSelectionCanChooseTheScreenPowerResult() {
+        let chrome = makeChrome()
+        chrome.searchText = "closed lid"
+
+        chrome.moveSearchSelection(by: 1, language: .english, scope: .workbench)
+
+        let hit = chrome.selectedSearchHit(language: .english, scope: .workbench)
+        XCTAssertEqual(hit?.id, SettingsSearchResultID.screenPower)
+        guard let hit, case .screenPower(.lidClosed) = hit.destination else {
+            return XCTFail("Enter 应把屏幕与电源定位到合盖规则")
+        }
+    }
+
+    /// Monitor 结果不属于 Settings 跳转，分类与高亮不能变化。
+    func testRevealIgnoresTheMonitorDestination() throws {
+        let chrome = makeChrome()
+        chrome.searchText = "sleep"
+        let hit = try XCTUnwrap(
+            SettingsSearchIndex.search("sleep", language: .english, scope: .workbench).first
+        )
+
+        chrome.reveal(hit)
+
+        XCTAssertEqual(chrome.settingsSection, .general)
+        XCTAssertNil(chrome.highlightedRowID)
+        XCTAssertNil(chrome.scrollTarget)
+        XCTAssertEqual(chrome.revealCount, 0)
+        XCTAssertEqual(chrome.searchText, "sleep")
+    }
 }

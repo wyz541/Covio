@@ -59,6 +59,9 @@ struct WorkbenchTabBar: View {
     let onSelect: (String) -> Void
     let onReorder: (Int, Int) -> Void
     let onPageAction: () -> Void
+    let onSearchMove: (Int) -> Void
+    let onSearchSubmit: () -> Void
+    let onSearchEscape: () -> Void
     /// 指针进出某个目的地。切换判定住在 `WorkbenchModel` 里，这里只转达。
     ///
     /// 顶栏上表示「去哪里」的两处 —— 首页入口与工作区页签 —— 都报。
@@ -137,6 +140,22 @@ struct WorkbenchTabBar: View {
                 .font(.system(size: 12))
                 .focused($searchFocused)
                 .disabled(isEditing)
+                .onKeyPress(.downArrow) {
+                    onSearchMove(1)
+                    return .handled
+                }
+                .onKeyPress(.upArrow) {
+                    onSearchMove(-1)
+                    return .handled
+                }
+                .onKeyPress(.return) {
+                    onSearchSubmit()
+                    return .handled
+                }
+                .onKeyPress(.escape) {
+                    onSearchEscape()
+                    return .handled
+                }
 
             if !searchText.isEmpty, !isEditing {
                 Button {

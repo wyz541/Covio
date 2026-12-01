@@ -1,5 +1,11 @@
 import Foundation
 
+/// A one-shot request from search to open the shared Screen & Power surface.
+struct ScreenPowerSearchRequest: Equatable, Sendable, Identifiable {
+    let id: Int
+    let target: ScreenPowerControlTarget
+}
+
 /// 挂帘的工作台状态。
 ///
 /// 持有工作台配置、当前目的地和编辑模式开关。视图只读它，改动都走这里的方法，
@@ -33,6 +39,10 @@ final class WorkbenchModel {
 
     /// 一次性的文件筛选请求。旧「截图」目的地经这里进入文件区，消费后清空。
     private(set) var pendingFileFilter: FileAreaFilterChoice?
+
+    /// 一次性的屏幕与电源搜索请求。Monitor 消费后清空，避免重复弹层。
+    private(set) var screenPowerSearchRequest: ScreenPowerSearchRequest?
+    private var nextScreenPowerSearchRequestID = 0
 
     /// 落盘。为 nil 时不存（预览与测试）。
     private var store: WorkbenchStore?
@@ -111,6 +121,27 @@ final class WorkbenchModel {
     /// 文件页读到请求后清空，避免下次进入时重复套用旧筛选。
     func consumeFileFilterRequest() {
         pendingFileFilter = nil
+    }
+
+    /// 搜索选中 Monitor 的「屏幕与电源」：切到 Monitor，并带上要定位的控制组。
+    @discardableResult
+    func openScreenPowerControl(at target: ScreenPowerControlTarget) -> Bool {
+        nextScreenPowerSearchRequestID += 1
+        screenPowerSearchRequest = ScreenPowerSearchRequest(
+            id: nextScreenPowerSearchRequestID,
+            target: target
+        )
+        guard open(.devices) else {
+            screenPowerSearchRequest = nil
+            return false
+        }
+        return true
+    }
+
+    /// Monitor 已展示控制面后消费请求。
+    func consumeScreenPowerSearchRequest(id: Int) {
+        guard screenPowerSearchRequest?.id == id else { return }
+        screenPowerSearchRequest = nil
     }
 
     /// 换一个工作区。编辑模式里不换，与打样一致。

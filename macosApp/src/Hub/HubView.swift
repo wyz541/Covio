@@ -158,6 +158,9 @@ struct HubView: View {
             onSelect: { workbench.select(paneID: $0) },
             onReorder: { workbench.movePane(from: $0, to: $1) },
             onPageAction: { workbench.performPageAction() },
+            onSearchMove: moveSearchSelection,
+            onSearchSubmit: openSelectedSearchHit,
+            onSearchEscape: { chrome.clearSearch() },
             onHover: reportHover
         )
     }
@@ -190,10 +193,12 @@ struct HubView: View {
                 }
 
                 if isSettingsSearch {
-                    SettingsSearchResults(chrome: chrome, language: language) { hit in
-                        chrome.clearSearch()
-                        onOpenSettings?(hit)
-                    }
+                    SettingsSearchResults(
+                        chrome: chrome,
+                        language: language,
+                        scope: .workbench,
+                        onSelect: openSearchHit
+                    )
                 } else {
                     pageContent
                 }
@@ -217,6 +222,38 @@ struct HubView: View {
     private var isClipboardDestination: Bool {
         guard case .pane(let id) = workbench.destination else { return false }
         return workbench.config.pane(id: id)?.kind == PaneKind.clipboard
+    }
+
+    private func moveSearchSelection(_ offset: Int) {
+        guard isSettingsSearch else { return }
+        chrome.moveSearchSelection(
+            by: offset,
+            language: language,
+            scope: .workbench
+        )
+    }
+
+    private func openSelectedSearchHit() {
+        guard isSettingsSearch else { return }
+        guard let hit = chrome.selectedSearchHit(
+            language: language,
+            scope: .workbench
+        ) else { return }
+        openSearchHit(hit)
+    }
+
+    private func openSearchHit(_ hit: SettingsSearchHit) {
+        chrome.clearSearch()
+        switch hit.destination {
+        case .setting:
+            if let onOpenSettings {
+                onOpenSettings(hit)
+            } else {
+                chrome.reveal(hit, clearSearch: false)
+            }
+        case let .screenPower(target):
+            _ = workbench.openScreenPowerControl(at: target)
+        }
     }
 
     // MARK: - 页内容
@@ -346,7 +383,9 @@ struct HubTabContent: View {
             MonitorTabView(
                 language: language,
                 runtime: runtime,
-                popoverCoordinator: popoverCoordinator
+                popoverCoordinator: popoverCoordinator,
+                screenPowerRequest: workbench.screenPowerSearchRequest,
+                onConsumeScreenPowerRequest: workbench.consumeScreenPowerSearchRequest
             )
         } else if let runtime, tab == .clipboard {
             ClipboardTabView(

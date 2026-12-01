@@ -1,5 +1,12 @@
 import Foundation
 
+/// A searchable group inside the shared Screen & Power control surface.
+enum ScreenPowerControlTarget: String, CaseIterable, Sendable {
+    case currentState = "screen-power.current-state"
+    case lidOpen = "screen-power.lid-open"
+    case lidClosed = "screen-power.lid-closed"
+}
+
 /// The effective result shown at the top of the shared Screen & Power surface.
 enum ScreenPowerEffectiveOutcome: Equatable {
     case powerOff

@@ -101,6 +101,31 @@ final class WorkbenchModelTests: XCTestCase {
         XCTAssertNil(model.pendingFileFilter)
     }
 
+    /// 搜索打开 Monitor 的共享控制面，并带上一次性定位目标。
+    func testSearchingScreenPowerOpensMonitorWithAOneShotTarget() throws {
+        let model = model()
+
+        XCTAssertTrue(model.openScreenPowerControl(at: .lidClosed))
+
+        XCTAssertEqual(model.destination, .pane(id: PaneKind.devices.defaultId))
+        let request = try XCTUnwrap(model.screenPowerSearchRequest)
+        XCTAssertEqual(request.target, .lidClosed)
+
+        model.consumeScreenPowerSearchRequest(id: request.id)
+        XCTAssertNil(model.screenPowerSearchRequest)
+    }
+
+    /// 同一个目标再搜一次也要产生新序号，已打开的 Monitor 才会再次响应。
+    func testRepeatedScreenPowerSearchCreatesANewRequest() {
+        let model = model()
+
+        model.openScreenPowerControl(at: .lidOpen)
+        let firstID = model.screenPowerSearchRequest?.id
+        model.openScreenPowerControl(at: .lidOpen)
+
+        XCTAssertNotEqual(model.screenPowerSearchRequest?.id, firstID)
+    }
+
     /// 编辑模式里不换页。页签与卡片是两个页面的东西，一起编辑会串。
     func testSelectingAPaneIsIgnoredWhileEditing() {
         let model = model()
