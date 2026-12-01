@@ -111,30 +111,38 @@ final class ChargeLimitMCLTests: XCTestCase {
         XCTAssertEqual(powerUI.currentPercent, 76)
     }
 
-    func testDirectPathFailsWhenPowerUIKeepsTheOldTarget() {
-        let controller = makeController(directReadbackTimeout: 0.01)
-
-        let result = controller.apply(targetPercent: 70)
-
-        XCTAssertEqual(result, .failure(.readbackFailed("MCL target")))
-        XCTAssertEqual(powerUI.appliedLimits, [80])
-        XCTAssertEqual(powerUI.currentPercent, 80)
-    }
-
-    func testDirectPathAcceptsStoredTargetBeforePowerdCatchesUp() throws {
-        preferences.onNotify = { [weak self] in
-            self?.powerUI.enabled = true
-            self?.powerUI.currentPercent = 70
-        }
+    func testDirectPathAcceptsStoredTargetBeforePowerUICatchesUp() throws {
         systemTarget.overridePercent = 80
-        let controller = makeController(directReadbackTimeout: 0.01)
+        let controller = makeController(powerUIReadbackTimeout: 0.01)
 
         let result = controller.apply(targetPercent: 70)
 
         let state = try XCTUnwrap(successState(result))
         XCTAssertEqual(state.targetPercent, 70)
-        XCTAssertEqual(powerUI.currentPercent, 70)
+        XCTAssertEqual(preferences.ints[DirectMCLPreference.keyLimitValue], 70)
+        XCTAssertEqual(powerUI.currentPercent, 80)
         XCTAssertEqual(controller.observedTargetPercent(), 80)
+    }
+
+    func testNativePathStillFailsWhenPowerUICannotConfirmTheTarget() {
+        powerUI.advanceCurrentPercentOnApply = false
+        let controller = makeController(powerUIReadbackTimeout: 0.01)
+
+        let result = controller.apply(targetPercent: 85)
+
+        XCTAssertEqual(result, .failure(.readbackFailed("MCL target")))
+        XCTAssertEqual(powerUI.appliedLimits, [85, 80])
+        XCTAssertEqual(powerUI.currentPercent, 80)
+    }
+
+    func testDirectPathFailsWhenTheLimitPreferenceDoesNotStick() {
+        preferences.ignoredIntKeys = [DirectMCLPreference.keyLimitValue]
+        let controller = makeController()
+
+        let result = controller.apply(targetPercent: 70)
+
+        XCTAssertEqual(result, .failure(.readbackFailed("MCL target")))
+        XCTAssertEqual(preferences.ints[DirectMCLPreference.keyLimitValue], 80)
     }
 
     func testRestoreReappliesTheOriginalNativeLimit() throws {
@@ -307,13 +315,13 @@ final class ChargeLimitMCLTests: XCTestCase {
         ))
     }
 
-    private func makeController(directReadbackTimeout: TimeInterval = 2) -> ChargeLimitMCLController {
+    private func makeController(powerUIReadbackTimeout: TimeInterval = 2) -> ChargeLimitMCLController {
         ChargeLimitMCLController(
             preferences: preferences,
             stateStore: stateStore,
             powerUI: powerUI,
             systemTarget: systemTarget,
-            directReadbackTimeout: directReadbackTimeout
+            powerUIReadbackTimeout: powerUIReadbackTimeout
         )
     }
 
@@ -330,6 +338,7 @@ private final class FakeChargeLimitPreferences: ChargeLimitPreferenceStore, @unc
     var bools: [String: Bool] = [:]
     var writeCounts: [String: Int] = [:]
     var removedKeys: [String] = []
+    var ignoredIntKeys: Set<String> = []
     var syncResult = true
     var notifications = 0
     var onNotify: (() -> Void)?
@@ -338,8 +347,9 @@ private final class FakeChargeLimitPreferences: ChargeLimitPreferenceStore, @unc
     func readBool(_ key: String) -> Bool? { bools[key] }
 
     func writeInt(_ key: String, value: Int) {
-        ints[key] = value
         writeCounts[key, default: 0] += 1
+        guard !ignoredIntKeys.contains(key) else { return }
+        ints[key] = value
     }
 
     func writeBool(_ key: String, value: Bool) {
@@ -365,6 +375,7 @@ private final class FakePowerUIChargeReading: PowerUIChargeReading, @unchecked S
     var enabled: Bool? = true
     var currentPercent: Int? = 80
     var applyResult = true
+    var advanceCurrentPercentOnApply = true
     var appliedLimits: [Int] = []
     var disableResult = true
     var disableCalls = 0
@@ -377,7 +388,9 @@ private final class FakePowerUIChargeReading: PowerUIChargeReading, @unchecked S
         appliedLimits.append(percent)
         guard applyResult else { return false }
         enabled = true
-        currentPercent = percent
+        if advanceCurrentPercentOnApply {
+            currentPercent = percent
+        }
         return true
     }
 
