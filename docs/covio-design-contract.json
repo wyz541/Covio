@@ -3,7 +3,7 @@
   "metadata": {
     "name": "Covio Product Design Contract",
     "status": "native-source-verified",
-    "updatedAt": "2026-11-12",
+    "updatedAt": "2026-12-01",
     "authority": "macOS/iOS Apple design; docs/covio-design-contract.json is the machine-readable projection",
     "visualProjection": {
       "fileName": "Covio — Product Design · macOS 27",
@@ -7854,6 +7854,98 @@
     "copy/device-transfer/error/transfer-failed": {
       "en": "The transfer failed.",
       "zh-Hans": "传输失败。"
+    },
+    "copy/settings/nav/general": {
+      "en": "General",
+      "zh-Hans": "通用"
+    },
+    "copy/settings/nav/workbench": {
+      "en": "Workbench",
+      "zh-Hans": "工作台"
+    },
+    "copy/settings/nav/clipboard": {
+      "en": "Clipboard",
+      "zh-Hans": "剪贴板"
+    },
+    "copy/settings/nav/assistant": {
+      "en": "Assistant",
+      "zh-Hans": "助手"
+    },
+    "copy/settings/nav/updates-about": {
+      "en": "Updates & About",
+      "zh-Hans": "更新与关于"
+    },
+    "copy/settings/page/general/title": {
+      "en": "General",
+      "zh-Hans": "通用"
+    },
+    "copy/settings/page/general/summary": {
+      "en": "Control startup, language, and notifications.",
+      "zh-Hans": "管理启动、语言和通知。"
+    },
+    "copy/settings/page/workbench/title": {
+      "en": "Workbench",
+      "zh-Hans": "工作台"
+    },
+    "copy/settings/page/workbench/summary": {
+      "en": "Control Covio and Workbench triggers.",
+      "zh-Hans": "管理 Covio 总开关和工作台触发方式。"
+    },
+    "copy/settings/page/clipboard/title": {
+      "en": "Clipboard",
+      "zh-Hans": "剪贴板"
+    },
+    "copy/settings/page/clipboard/summary": {
+      "en": "Manage clipboard history and shortcuts.",
+      "zh-Hans": "管理剪贴板历史和快捷键。"
+    },
+    "copy/settings/page/assistant/title": {
+      "en": "Assistant",
+      "zh-Hans": "助手"
+    },
+    "copy/settings/page/assistant/summary": {
+      "en": "Choose local models and external agents.",
+      "zh-Hans": "选择本地模型和外部 Agent。"
+    },
+    "copy/settings/page/updates-about/title": {
+      "en": "Updates & About",
+      "zh-Hans": "更新与关于"
+    },
+    "copy/settings/page/updates-about/summary": {
+      "en": "Check for updates and review version, logs, and reset actions.",
+      "zh-Hans": "检查更新，并查看版本、日志和重置操作。"
+    },
+    "copy/screen-power/title": {
+      "en": "Screen & Power",
+      "zh-Hans": "屏幕与电源"
+    },
+    "copy/screen-power/summary": {
+      "en": "Current device state and the rules for lid-open and lid-closed behavior.",
+      "zh-Hans": "查看当前设备状态，以及开盖和合盖时的运行规则。"
+    },
+    "copy/screen-power/current-state-title": {
+      "en": "Current state",
+      "zh-Hans": "当前状态"
+    },
+    "copy/screen-power/lid-open-title": {
+      "en": "Lid open",
+      "zh-Hans": "开盖时"
+    },
+    "copy/screen-power/lid-closed-title": {
+      "en": "Lid closed",
+      "zh-Hans": "合盖时"
+    },
+    "copy/screen-power/open-controls": {
+      "en": "Open Screen & Power",
+      "zh-Hans": "打开屏幕与电源"
+    },
+    "copy/screen-power/close-controls": {
+      "en": "Close Screen & Power",
+      "zh-Hans": "关闭屏幕与电源"
+    },
+    "copy/screen-power/search-hint": {
+      "en": "Open Monitor · Screen & Power",
+      "zh-Hans": "打开 Monitor · 屏幕与电源"
     }
   },
   "platformMapping": {

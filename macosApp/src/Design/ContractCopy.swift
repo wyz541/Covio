@@ -1810,8 +1810,54 @@ enum ContractCopy {
     static let copyPowerStatusNoExternalDisplay = LocalizedCopy(key: "copy/power/status/no-external-display", en: "None", zhHans: "无")
     /// `copy/power/status/not-connected`
     static let copyPowerStatusNotConnected = LocalizedCopy(key: "copy/power/status/not-connected", en: "Not connected", zhHans: "未连接")
+    /// `copy/screen-power/close-controls`
+    static let copyScreenPowerCloseControls = LocalizedCopy(key: "copy/screen-power/close-controls", en: "Close Screen & Power", zhHans: "关闭屏幕与电源")
+    /// `copy/screen-power/current-state-title`
+    static let copyScreenPowerCurrentStateTitle = LocalizedCopy(key: "copy/screen-power/current-state-title", en: "Current state", zhHans: "当前状态")
+    /// `copy/screen-power/lid-closed-title`
+    static let copyScreenPowerLidClosedTitle = LocalizedCopy(key: "copy/screen-power/lid-closed-title", en: "Lid closed", zhHans: "合盖时")
+    /// `copy/screen-power/lid-open-title`
+    static let copyScreenPowerLidOpenTitle = LocalizedCopy(key: "copy/screen-power/lid-open-title", en: "Lid open", zhHans: "开盖时")
+    /// `copy/screen-power/open-controls`
+    static let copyScreenPowerOpenControls = LocalizedCopy(key: "copy/screen-power/open-controls", en: "Open Screen & Power", zhHans: "打开屏幕与电源")
+    /// `copy/screen-power/search-hint`
+    static let copyScreenPowerSearchHint = LocalizedCopy(key: "copy/screen-power/search-hint", en: "Open Monitor · Screen & Power", zhHans: "打开 Monitor · 屏幕与电源")
+    /// `copy/screen-power/summary`
+    static let copyScreenPowerSummary = LocalizedCopy(key: "copy/screen-power/summary", en: "Current device state and the rules for lid-open and lid-closed behavior.", zhHans: "查看当前设备状态，以及开盖和合盖时的运行规则。")
+    /// `copy/screen-power/title`
+    static let copyScreenPowerTitle = LocalizedCopy(key: "copy/screen-power/title", en: "Screen & Power", zhHans: "屏幕与电源")
     /// `copy/settings/assistant`
     static let copySettingsAssistant = LocalizedCopy(key: "copy/settings/assistant", en: "Assistant", zhHans: "助手")
+    /// `copy/settings/nav/assistant`
+    static let copySettingsNavAssistant = LocalizedCopy(key: "copy/settings/nav/assistant", en: "Assistant", zhHans: "助手")
+    /// `copy/settings/nav/clipboard`
+    static let copySettingsNavClipboard = LocalizedCopy(key: "copy/settings/nav/clipboard", en: "Clipboard", zhHans: "剪贴板")
+    /// `copy/settings/nav/general`
+    static let copySettingsNavGeneral = LocalizedCopy(key: "copy/settings/nav/general", en: "General", zhHans: "通用")
+    /// `copy/settings/nav/updates-about`
+    static let copySettingsNavUpdatesAbout = LocalizedCopy(key: "copy/settings/nav/updates-about", en: "Updates & About", zhHans: "更新与关于")
+    /// `copy/settings/nav/workbench`
+    static let copySettingsNavWorkbench = LocalizedCopy(key: "copy/settings/nav/workbench", en: "Workbench", zhHans: "工作台")
+    /// `copy/settings/page/assistant/summary`
+    static let copySettingsPageAssistantSummary = LocalizedCopy(key: "copy/settings/page/assistant/summary", en: "Choose local models and external agents.", zhHans: "选择本地模型和外部 Agent。")
+    /// `copy/settings/page/assistant/title`
+    static let copySettingsPageAssistantTitle = LocalizedCopy(key: "copy/settings/page/assistant/title", en: "Assistant", zhHans: "助手")
+    /// `copy/settings/page/clipboard/summary`
+    static let copySettingsPageClipboardSummary = LocalizedCopy(key: "copy/settings/page/clipboard/summary", en: "Manage clipboard history and shortcuts.", zhHans: "管理剪贴板历史和快捷键。")
+    /// `copy/settings/page/clipboard/title`
+    static let copySettingsPageClipboardTitle = LocalizedCopy(key: "copy/settings/page/clipboard/title", en: "Clipboard", zhHans: "剪贴板")
+    /// `copy/settings/page/general/summary`
+    static let copySettingsPageGeneralSummary = LocalizedCopy(key: "copy/settings/page/general/summary", en: "Control startup, language, and notifications.", zhHans: "管理启动、语言和通知。")
+    /// `copy/settings/page/general/title`
+    static let copySettingsPageGeneralTitle = LocalizedCopy(key: "copy/settings/page/general/title", en: "General", zhHans: "通用")
+    /// `copy/settings/page/updates-about/summary`
+    static let copySettingsPageUpdatesAboutSummary = LocalizedCopy(key: "copy/settings/page/updates-about/summary", en: "Check for updates and review version, logs, and reset actions.", zhHans: "检查更新，并查看版本、日志和重置操作。")
+    /// `copy/settings/page/updates-about/title`
+    static let copySettingsPageUpdatesAboutTitle = LocalizedCopy(key: "copy/settings/page/updates-about/title", en: "Updates & About", zhHans: "更新与关于")
+    /// `copy/settings/page/workbench/summary`
+    static let copySettingsPageWorkbenchSummary = LocalizedCopy(key: "copy/settings/page/workbench/summary", en: "Control Covio and Workbench triggers.", zhHans: "管理 Covio 总开关和工作台触发方式。")
+    /// `copy/settings/page/workbench/title`
+    static let copySettingsPageWorkbenchTitle = LocalizedCopy(key: "copy/settings/page/workbench/title", en: "Workbench", zhHans: "工作台")
     /// `copy/settings/search-placeholder`
     static let copySettingsSearchPlaceholder = LocalizedCopy(key: "copy/settings/search-placeholder", en: "Search settings", zhHans: "搜索设置")
     /// `copy/state/cancel`
@@ -2871,7 +2917,30 @@ enum ContractCopy {
         copyPowerStatusLowPowerMode,
         copyPowerStatusNoExternalDisplay,
         copyPowerStatusNotConnected,
+        copyScreenPowerCloseControls,
+        copyScreenPowerCurrentStateTitle,
+        copyScreenPowerLidClosedTitle,
+        copyScreenPowerLidOpenTitle,
+        copyScreenPowerOpenControls,
+        copyScreenPowerSearchHint,
+        copyScreenPowerSummary,
+        copyScreenPowerTitle,
         copySettingsAssistant,
+        copySettingsNavAssistant,
+        copySettingsNavClipboard,
+        copySettingsNavGeneral,
+        copySettingsNavUpdatesAbout,
+        copySettingsNavWorkbench,
+        copySettingsPageAssistantSummary,
+        copySettingsPageAssistantTitle,
+        copySettingsPageClipboardSummary,
+        copySettingsPageClipboardTitle,
+        copySettingsPageGeneralSummary,
+        copySettingsPageGeneralTitle,
+        copySettingsPageUpdatesAboutSummary,
+        copySettingsPageUpdatesAboutTitle,
+        copySettingsPageWorkbenchSummary,
+        copySettingsPageWorkbenchTitle,
         copySettingsSearchPlaceholder,
         copyStateCancel,
         copyStateComponentToolbarDefaultDisabled,

@@ -3,11 +3,11 @@
 | 项目 | 内容 |
 | --- | --- |
 | 状态 | active specification |
-| 日期 | `2026-11-12` |
+| 日期 | `2026-12-01` |
 | 决策 | [ADR-0035](../adr/adr-0035-cross-platform-product-scope.md) |
 | 首版平台 | macOS、Windows、iOS |
 | 后续平台 | Android |
-| 执行 Feature | [#734](https://github.com/wyz541/Covio/issues/734)、[#716](https://github.com/wyz541/Covio/issues/716) |
+| 执行 Feature | [#734](https://github.com/wyz541/Covio/issues/734)、[#716](https://github.com/wyz541/Covio/issues/716)、[#783](https://github.com/wyz541/Covio/issues/783) |
 
 本文定义 Covio 的产品范围、平台状态、所有权、共享合同和验收边界。
 本文不记录 Task 状态。
@@ -200,6 +200,40 @@ Compose host 在 cutover 后消费生成的 Compose 合同。
 
 完整流程见 [跨平台交互合同](../process/interaction-contract.md)。
 
+### 6.1 Settings 与设备控制的信息架构
+
+设置与设备控制按用户任务分离：
+
+| 区域 | 负责 | 不负责 |
+| --- | --- | --- |
+| Settings | 长期、应用级偏好：General、Workbench、Clipboard、Assistant、Updates & About | 当前屏幕/电源状态、开盖或合盖运行策略 |
+| Monitor | 当前设备状态、实时指标和即时操作 | 语言、登录项、更新、助手和剪贴板偏好 |
+| Monitor > 屏幕与电源 | 开盖与合盖的电源、睡眠和显示规则 | 充当 Settings 的第二个入口 |
+
+Settings 使用左侧一级分类导航和右侧分组表单。
+Monitor 保留 Power 与 Screen 两张概览卡。
+两张卡的详情与设置打开同一个「屏幕与电源」控制面。
+控制面先显示当前生效结果，再按“开盖时”和“合盖时”组织规则。
+
+ADR-0025 的运行时职责继续有效：
+
+- 开盖时，Power 管理空闲睡眠、供电条件、定时取消和安全护栏。
+- 合盖时，Screen 管理合盖策略、时长、屏幕模式和外接屏规则。
+
+Settings 与 Monitor 不得重复提供同一个可修改控制项。
+搜索对同一个控制项只返回一个目标，并标明目标所在区域。
+
+macOS 与 Windows 共享本文的信息架构、命名和搜索语义。
+平台能力按以下规则处理：
+
+1. 硬件不存在的能力隐藏。
+2. 平台或 Covio 暂不支持的能力显示禁用态和具体原因。
+3. 缺少 Helper 或权限时显示安装或授权动作。
+4. 平台覆盖必须记录稳定 ID、原因、证据和所属 Issue。
+
+决策记录见 [ADR-0036](../adr/adr-0036-settings-screen-power-information-architecture.md)。
+执行 Feature 见 [#783](https://github.com/wyz541/Covio/issues/783)。
+
 ## 7. Feature 边界
 
 | Feature | 负责 | 不负责 |
@@ -223,6 +257,7 @@ Feature 的详细完成条件以对应 Issue 正文为准。
 | 传输可靠性 | 中断、取消、恢复、冲突和空间不足有稳定结果 | 日志、检查点状态和错误码 |
 | 设备信息 | 本机和已配对设备只显示正确能力 | 页面状态和设备信息快照 |
 | 交互合同 | 共享值来自单一权威链，漂移检查通过 | 合同键、生成物、命令和 CI |
+| Settings 与设备控制 | Settings 无重复的屏幕/电源运行控制；Monitor 只有一个「屏幕与电源」入口；搜索只有一个目标 | 亮色、深色、搜索、键鼠、无障碍和真机证据 |
 | Windows 交互 | 触发、显示、隐藏和减少动态效果对齐 macOS | 亮色、深色、录屏和一致性测试 |
 | 平台接入 | 文件选择、通知、分享和生命周期行为可用 | 真机操作记录和平台日志 |
 | 打包发布 | 三个平台使用同一 commit、版本号和 build number | Release 清单、SHA-256 和下载记录 |

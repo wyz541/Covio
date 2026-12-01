@@ -109,7 +109,7 @@ data class AcceptanceCriterion(
 
 object DesignContract {
     const val schemaVersion: String = "1.5.0"
-    const val updatedAt: String = "2026-11-12"
+    const val updatedAt: String = "2026-12-01"
 
     val colorTokens: List<ColorToken> = listOf(
         ColorToken("token/color/accent-system", "#007AFF", "#0A84FF", "System emphasis color for controls, selection, and focus rings."),
@@ -1109,7 +1109,30 @@ object DesignContract {
         CopyEntry("copy/power/status/low-power-mode", "Low Power Mode", "低电量模式"),
         CopyEntry("copy/power/status/no-external-display", "None", "无"),
         CopyEntry("copy/power/status/not-connected", "Not connected", "未连接"),
+        CopyEntry("copy/screen-power/close-controls", "Close Screen & Power", "关闭屏幕与电源"),
+        CopyEntry("copy/screen-power/current-state-title", "Current state", "当前状态"),
+        CopyEntry("copy/screen-power/lid-closed-title", "Lid closed", "合盖时"),
+        CopyEntry("copy/screen-power/lid-open-title", "Lid open", "开盖时"),
+        CopyEntry("copy/screen-power/open-controls", "Open Screen & Power", "打开屏幕与电源"),
+        CopyEntry("copy/screen-power/search-hint", "Open Monitor · Screen & Power", "打开 Monitor · 屏幕与电源"),
+        CopyEntry("copy/screen-power/summary", "Current device state and the rules for lid-open and lid-closed behavior.", "查看当前设备状态，以及开盖和合盖时的运行规则。"),
+        CopyEntry("copy/screen-power/title", "Screen & Power", "屏幕与电源"),
         CopyEntry("copy/settings/assistant", "Assistant", "助手"),
+        CopyEntry("copy/settings/nav/assistant", "Assistant", "助手"),
+        CopyEntry("copy/settings/nav/clipboard", "Clipboard", "剪贴板"),
+        CopyEntry("copy/settings/nav/general", "General", "通用"),
+        CopyEntry("copy/settings/nav/updates-about", "Updates & About", "更新与关于"),
+        CopyEntry("copy/settings/nav/workbench", "Workbench", "工作台"),
+        CopyEntry("copy/settings/page/assistant/summary", "Choose local models and external agents.", "选择本地模型和外部 Agent。"),
+        CopyEntry("copy/settings/page/assistant/title", "Assistant", "助手"),
+        CopyEntry("copy/settings/page/clipboard/summary", "Manage clipboard history and shortcuts.", "管理剪贴板历史和快捷键。"),
+        CopyEntry("copy/settings/page/clipboard/title", "Clipboard", "剪贴板"),
+        CopyEntry("copy/settings/page/general/summary", "Control startup, language, and notifications.", "管理启动、语言和通知。"),
+        CopyEntry("copy/settings/page/general/title", "General", "通用"),
+        CopyEntry("copy/settings/page/updates-about/summary", "Check for updates and review version, logs, and reset actions.", "检查更新，并查看版本、日志和重置操作。"),
+        CopyEntry("copy/settings/page/updates-about/title", "Updates & About", "更新与关于"),
+        CopyEntry("copy/settings/page/workbench/summary", "Control Covio and Workbench triggers.", "管理 Covio 总开关和工作台触发方式。"),
+        CopyEntry("copy/settings/page/workbench/title", "Workbench", "工作台"),
         CopyEntry("copy/settings/search-placeholder", "Search settings", "搜索设置"),
         CopyEntry("copy/state/cancel", "Cancel", "取消"),
         CopyEntry("copy/state/component/toolbar/default/disabled", "Disabled", "禁用"),

@@ -46,6 +46,37 @@ final class ContractConstantsTests: XCTestCase {
         XCTAssertTrue(missing.isEmpty, "这些键没有生成：\(missing.sorted())")
     }
 
+    /// 设置与设备控制的信息架构由合同固定，后续宿主不能各自改名。
+    func testSettingsAndScreenPowerInformationArchitectureCopyIsComplete() throws {
+        let contract = try copySection()
+        let settingsSections = [
+            "copy/settings/nav/general",
+            "copy/settings/nav/workbench",
+            "copy/settings/nav/clipboard",
+            "copy/settings/nav/assistant",
+            "copy/settings/nav/updates-about",
+        ]
+        let screenPowerKeys = [
+            "copy/screen-power/title",
+            "copy/screen-power/summary",
+            "copy/screen-power/current-state-title",
+            "copy/screen-power/lid-open-title",
+            "copy/screen-power/lid-closed-title",
+            "copy/screen-power/open-controls",
+            "copy/screen-power/close-controls",
+            "copy/screen-power/search-hint",
+        ]
+
+        for key in settingsSections + screenPowerKeys {
+            XCTAssertNotNil(contract[key], "合同缺少 \(key)")
+            XCTAssertNotNil(ContractCopy.all.first { $0.key == key }, "\(key) 没有生成 Swift 常量")
+        }
+
+        XCTAssertEqual(ContractCopy.copyScreenPowerTitle.zhHans, "屏幕与电源")
+        XCTAssertEqual(ContractCopy.copyScreenPowerLidOpenTitle.en, "Lid open")
+        XCTAssertEqual(ContractCopy.copyScreenPowerLidClosedTitle.en, "Lid closed")
+    }
+
     /// 颜色令牌逐条比对。`token/art/*` 是插图色，生成器不导出。
     func testEveryGeneratedColorMatchesTheContract() throws {
         let tokens = try XCTUnwrap(try contract()["tokens"] as? [String: [String: Any]])
