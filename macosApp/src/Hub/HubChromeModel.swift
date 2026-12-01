@@ -12,7 +12,15 @@ import SwiftUI
 @Observable
 final class HubChromeModel {
     /// 搜索框里的文字。
-    var searchText = ""
+    var searchText = "" {
+        didSet {
+            guard searchText != oldValue else { return }
+            searchSelectionID = nil
+        }
+    }
+
+    /// 键盘当前选中的搜索结果。查询变化后从第一条重新开始。
+    private(set) var searchSelectionID: String?
 
     /// 当前选中的剪切板条目。面板收到 Escape 时，用它判断是否先清除选中态。
     var clipboardSelectionID: String?
@@ -51,17 +59,52 @@ final class HubChromeModel {
     }
 
     /// 当前查询命中的设置项。
-    func results(language: AppLanguage) -> [SettingsSearchHit] {
-        SettingsSearchIndex.search(searchText, language: language)
+    func results(
+        language: AppLanguage,
+        scope: SettingsSearchScope = .settings
+    ) -> [SettingsSearchHit] {
+        SettingsSearchIndex.search(searchText, language: language, scope: scope)
+    }
+
+    /// 上下方向键移动搜索结果。还没有选中项时，向下从第一条开始，向上从最后一条开始。
+    func moveSearchSelection(
+        by offset: Int,
+        language: AppLanguage,
+        scope: SettingsSearchScope = .settings
+    ) {
+        let hits = results(language: language, scope: scope)
+        guard !hits.isEmpty else {
+            searchSelectionID = nil
+            return
+        }
+
+        let current = hits.firstIndex { $0.id == searchSelectionID }
+        let next: Int
+        if let current {
+            next = (current + offset + hits.count) % hits.count
+        } else {
+            next = offset < 0 ? hits.count - 1 : 0
+        }
+        searchSelectionID = hits[next].id
+    }
+
+    /// Enter 打开当前选中项；还没用方向键时默认打开第一条。
+    func selectedSearchHit(
+        language: AppLanguage,
+        scope: SettingsSearchScope = .settings
+    ) -> SettingsSearchHit? {
+        let hits = results(language: language, scope: scope)
+        return hits.first { $0.id == searchSelectionID } ?? hits.first
     }
 
     /// 跳到一个搜索命中：切到对应分类、滚到该行、高亮一会儿。
     ///
     /// `reduceMotion` 为真时高亮不闪，只描边，时长不变。
     func reveal(_ hit: SettingsSearchHit, clearSearch: Bool = true) {
-        select(hit.section)
-        highlightedRowID = hit.rowID
-        scrollTarget = hit.rowID
+        guard case let .setting(section, rowID) = hit.destination else { return }
+        select(section)
+        highlightedRowID = rowID
+        scrollTarget = rowID
         revealCount += 1
         if clearSearch { searchText = "" }
 
@@ -83,6 +126,7 @@ final class HubChromeModel {
     /// 清空搜索。Esc 先做这件事，查询已经是空的时候才收起面板。
     func clearSearch() {
         searchText = ""
+        searchSelectionID = nil
     }
 
     /// 清除剪切板选中态。切离剪切板页签时也调用。

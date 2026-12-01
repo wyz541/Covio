@@ -130,6 +130,9 @@ final class WorkbenchTabBarTests: XCTestCase {
             onSelect: { _ in },
             onReorder: { _, _ in },
             onPageAction: {},
+            onSearchMove: { _ in },
+            onSearchSubmit: {},
+            onSearchEscape: {},
             onHover: { _, _ in }
         )
         let renderer = ImageRenderer(content: bar)

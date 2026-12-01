@@ -13,6 +13,8 @@ struct MonitorTabView: View {
     private let powerPopoverInitiallyPresented: Bool
     private let powerPopoverInitialTab: MonitorPowerDetailTab
     private let displayPopoverInitiallyPresented: Bool
+    private let screenPowerRequest: ScreenPowerSearchRequest?
+    private let onConsumeScreenPowerRequest: (Int) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var snapshot: MonitorSnapshot
@@ -33,7 +35,9 @@ struct MonitorTabView: View {
         runsSampling: Bool = true,
         powerPopoverInitiallyPresented: Bool = false,
         powerPopoverInitialTab: MonitorPowerDetailTab = .details,
-        displayPopoverInitiallyPresented: Bool = false
+        displayPopoverInitiallyPresented: Bool = false,
+        screenPowerRequest: ScreenPowerSearchRequest? = nil,
+        onConsumeScreenPowerRequest: @escaping (Int) -> Void = { _ in }
     ) {
         self.language = language
         self.powerModel = powerModel ?? runtime
@@ -43,6 +47,8 @@ struct MonitorTabView: View {
         self.powerPopoverInitiallyPresented = powerPopoverInitiallyPresented
         self.powerPopoverInitialTab = powerPopoverInitialTab
         self.displayPopoverInitiallyPresented = displayPopoverInitiallyPresented
+        self.screenPowerRequest = screenPowerRequest
+        self.onConsumeScreenPowerRequest = onConsumeScreenPowerRequest
         _snapshot = State(initialValue: initialSnapshot)
         _history = State(initialValue: initialHistory)
         _powerHistory = State(initialValue: initialPowerHistory)
@@ -270,6 +276,8 @@ struct MonitorTabView: View {
                 popoverCoordinator: popoverCoordinator,
                 popoverInitiallyPresented: powerPopoverInitiallyPresented,
                 popoverInitialTab: powerPopoverInitialTab,
+                screenPowerRequest: screenPowerRequest,
+                onConsumeScreenPowerRequest: onConsumeScreenPowerRequest,
                 onOpenApp: openApplication
             )
         } else {
@@ -283,6 +291,8 @@ struct MonitorTabView: View {
                 popoverCoordinator: popoverCoordinator,
                 popoverInitiallyPresented: powerPopoverInitiallyPresented,
                 popoverInitialTab: powerPopoverInitialTab,
+                screenPowerRequest: screenPowerRequest,
+                onConsumeScreenPowerRequest: onConsumeScreenPowerRequest,
                 onOpenApp: openApplication
             )
         }
@@ -406,10 +416,13 @@ private struct MonitorPowerCard: View {
     let popoverCoordinator: HubPopoverCoordinator?
     let popoverInitiallyPresented: Bool
     let popoverInitialTab: MonitorPowerDetailTab
+    let screenPowerRequest: ScreenPowerSearchRequest?
+    let onConsumeScreenPowerRequest: (Int) -> Void
     let onOpenApp: (String) -> Void
 
     @AppStorage("monitor.power.detailsExpanded") private var detailsExpanded = false
     @State private var detailsPresented = false
+    @State private var screenPowerTarget: ScreenPowerControlTarget = .currentState
     @State private var popoverID = UUID().uuidString
     @State private var chargingPulse = false
     @FocusState private var isFocused: Bool
@@ -512,7 +525,19 @@ private struct MonitorPowerCard: View {
             return .handled
         }
         .onAppear {
-            setDetailsPresented(popoverInitiallyPresented || shouldRestoreStoredPresentation)
+            if let screenPowerRequest {
+                screenPowerTarget = screenPowerRequest.target
+                setDetailsPresented(true)
+                onConsumeScreenPowerRequest(screenPowerRequest.id)
+            } else {
+                setDetailsPresented(popoverInitiallyPresented || shouldRestoreStoredPresentation)
+            }
+        }
+        .onChange(of: screenPowerRequest?.id) { _, _ in
+            guard let screenPowerRequest else { return }
+            screenPowerTarget = screenPowerRequest.target
+            setDetailsPresented(true)
+            onConsumeScreenPowerRequest(screenPowerRequest.id)
         }
         .onChange(of: detailsPresented) { _, presented in
             detailsExpanded = presented
@@ -528,7 +553,8 @@ private struct MonitorPowerCard: View {
                 if let powerModel {
                     ScreenPowerControlPanel(
                         model: powerModel,
-                        onClose: { setDetailsPresented(false) }
+                        onClose: { setDetailsPresented(false) },
+                        initialTarget: screenPowerTarget
                     )
                 } else {
                     MonitorPowerDetailPanel(
@@ -587,6 +613,9 @@ private struct MonitorPowerCard: View {
     }
 
     private func toggleDetails() {
+        if !detailsPresented {
+            screenPowerTarget = .currentState
+        }
         setDetailsPresented(!detailsPresented)
     }
 

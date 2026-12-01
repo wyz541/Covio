@@ -7,9 +7,10 @@ import SwiftUI
 struct SettingsSearchResults: View {
     let chrome: HubChromeModel
     let language: AppLanguage
+    let scope: SettingsSearchScope
     let onSelect: (SettingsSearchHit) -> Void
 
-    private var hits: [SettingsSearchHit] { chrome.results(language: language) }
+    private var hits: [SettingsSearchHit] { chrome.results(language: language, scope: scope) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: MacTheme.space1) {
@@ -48,17 +49,18 @@ struct SettingsSearchResults: View {
     }
 
     private func row(_ hit: SettingsSearchHit) -> some View {
+        let isSelected = chrome.searchSelectionID == hit.id
         Button {
             onSelect(hit)
         } label: {
             HStack(spacing: MacTheme.space2) {
-                Text(hit.entry.title.text(for: language))
+                Text(hit.title.text(for: language))
                     .font(.system(size: 12))
                     .foregroundStyle(MacTheme.textPrimary)
                     .lineLimit(1)
                 Spacer(minLength: MacTheme.space2)
-                // 分节名放右边，用户能看出这一项在哪一节。
-                Text(hit.section.navTitle.text(for: language))
+                // 位置放在右边，用户能看出结果是设置项还是 Monitor 控制面。
+                Text(hit.locationTitle.text(for: language))
                     .font(.system(size: 10))
                     .foregroundStyle(MacTheme.textSecondary)
                     .lineLimit(1)
@@ -66,9 +68,14 @@ struct SettingsSearchResults: View {
             .padding(.horizontal, MacTheme.space3)
             .frame(height: HubMetrics.searchRowHeight)
             .contentShape(Rectangle())
+            .background(
+                isSelected ? MacTheme.brand.opacity(0.12) : .clear,
+                in: RoundedRectangle(cornerRadius: MacTheme.space2, style: .continuous)
+            )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(hit.entry.title.text(for: language))
-        .accessibilityHint(hit.section.navTitle.text(for: language))
+        .accessibilityLabel("\(hit.title.text(for: language)), \(hit.locationTitle.text(for: language))")
+        .accessibilityHint(hit.accessibilityHint.text(for: language))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

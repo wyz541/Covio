@@ -5,7 +5,20 @@ import SwiftUI
 struct ScreenPowerControlPanel: View {
     let model: any PowerManagementModel
     let onClose: () -> Void
+    let initialTarget: ScreenPowerControlTarget
     var panelHeightOverride: CGFloat? = nil
+
+    init(
+        model: any PowerManagementModel,
+        onClose: @escaping () -> Void,
+        initialTarget: ScreenPowerControlTarget = .currentState,
+        panelHeightOverride: CGFloat? = nil
+    ) {
+        self.model = model
+        self.onClose = onClose
+        self.initialTarget = initialTarget
+        self.panelHeightOverride = panelHeightOverride
+    }
 
     private var panelHeight: CGFloat {
         if let panelHeightOverride { return panelHeightOverride }
@@ -16,7 +29,7 @@ struct ScreenPowerControlPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: MacTheme.space3) {
             header
-            ScreenPowerControlsContent(model: model)
+            ScreenPowerControlsContent(model: model, initialTarget: initialTarget)
         }
         .padding(MacTheme.space4)
         .frame(width: 640, height: panelHeight)
@@ -59,6 +72,7 @@ struct ScreenPowerControlPanel: View {
 
 struct ScreenPowerControlsContent: View {
     let model: any PowerManagementModel
+    private let initialTarget: ScreenPowerControlTarget
 
     @State private var sessionMode: PowerRuntime.SessionMode = .system
     @State private var sessionDuration: PowerRuntime.SessionDuration = .oneHour
@@ -69,8 +83,12 @@ struct ScreenPowerControlsContent: View {
 
     private var language: AppLanguage { model.language }
 
-    init(model: any PowerManagementModel) {
+    init(
+        model: any PowerManagementModel,
+        initialTarget: ScreenPowerControlTarget = .currentState
+    ) {
         self.model = model
+        self.initialTarget = initialTarget
         _sessionMode = State(initialValue: model.sessionMode == .lid ? .system : model.sessionMode ?? .system)
         #if DEBUG
         let previewExpanded = ProcessInfo.processInfo.environment["COVIO_POWER_PREVIEW_ADVANCED"] == "1"
@@ -81,18 +99,28 @@ struct ScreenPowerControlsContent: View {
     }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: MacTheme.space4) {
-                currentStateCard
-                lidOpenCard
-                lidClosedCard
-                historyCard
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: MacTheme.space4) {
+                    currentStateCard
+                        .id(ScreenPowerControlTarget.currentState.rawValue)
+                    lidOpenCard
+                        .id(ScreenPowerControlTarget.lidOpen.rawValue)
+                    lidClosedCard
+                        .id(ScreenPowerControlTarget.lidClosed.rawValue)
+                    historyCard
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .padding(.bottom, MacTheme.space4)
             }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .padding(.bottom, MacTheme.space4)
+            .scrollIndicators(.automatic)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .onAppear {
+                DispatchQueue.main.async {
+                    proxy.scrollTo(initialTarget.rawValue, anchor: .top)
+                }
+            }
         }
-        .scrollIndicators(.automatic)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .contain)
     }
 
