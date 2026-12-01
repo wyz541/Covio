@@ -33,47 +33,29 @@ struct SettingsSceneRoot: View {
 
 /// 原生 Settings 场景的内容。
 ///
-/// `TabView` 在 macOS Settings 场景里生成系统工具栏分页。Liquid Glass 由系统
-/// 工具栏、搜索框和标准控件提供；内容层使用 grouped `Form`，不重复绘制玻璃。
+/// 左侧是固定的长期分类导航，右侧是当前分类的分组表单。搜索框留在
+/// 系统工具栏；搜索结果浮在右侧内容上。内容层不使用 Liquid Glass。
 struct CovioSettingsView: View {
     let runtime: AppRuntime
     @Bindable var chrome: HubChromeModel
     var onSettingsAppear: () -> Void = {}
 
     var body: some View {
-        TabView(selection: $chrome.settingsSection) {
-            tab(.overview) {
-                CovioSettingsPane(runtime: runtime, section: .overview, chrome: chrome) {
-                    OverviewPage(runtime: runtime)
-                }
-            }
-            tab(.battery) {
-                CovioSettingsPane(runtime: runtime, section: .battery, chrome: chrome) {
-                    BatteryPage(runtime: runtime)
-                }
-            }
-            tab(.idle) {
-                CovioSettingsPane(runtime: runtime, section: .idle, chrome: chrome) {
-                    IdlePage(runtime: runtime)
-                }
-            }
-            tab(.clipboard) {
-                CovioSettingsPane(runtime: runtime, section: .clipboard, chrome: chrome) {
-                    ClipboardPage(runtime: runtime)
-                }
-            }
-            tab(.assistant) {
-                CovioSettingsPane(runtime: runtime, section: .assistant, chrome: chrome) {
-                    AssistantPage(runtime: runtime)
-                }
-            }
-            tab(.general) {
-                CovioSettingsPane(runtime: runtime, section: .general, chrome: chrome) {
-                    GeneralPage(runtime: runtime)
-                }
-            }
+        HStack(spacing: 0) {
+            SettingsSidebar(
+                language: runtime.language,
+                selection: Binding(
+                    get: { chrome.settingsSection },
+                    set: { chrome.select($0) }
+                )
+            )
+            .frame(width: SettingsWindowMetrics.sidebarWidth)
+
+            Divider()
+
+            SettingsDetailPane(runtime: runtime, chrome: chrome)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .scenePadding()
         .frame(
             width: SettingsWindowMetrics.contentSize.width,
             height: SettingsWindowMetrics.contentSize.height
@@ -101,22 +83,136 @@ struct CovioSettingsView: View {
     private var windowTitle: String {
         chrome.settingsSection.pageTitle.text(for: runtime.language)
     }
+}
 
-    private func tab<Content: View>(
-        _ section: SettingsSection,
-        @ViewBuilder content: () -> Content
-    ) -> some TabContent<SettingsSection> {
-        Tab(
-            section.navTitle.text(for: runtime.language),
-            systemImage: section.symbolName,
-            value: section,
-            content: content
+/// 五个长期分类的左侧导航。
+///
+/// 使用原生 `List` 的 sidebar 样式，因此方向键、选中态和 VoiceOver 都由系统处理。
+struct SettingsSidebar: View {
+    let language: AppLanguage
+    @Binding var selection: SettingsSection
+
+    private var listSelection: Binding<SettingsSection?> {
+        Binding(
+            get: { selection },
+            set: { newValue in
+                guard let newValue else { return }
+                selection = newValue
+            }
         )
+    }
+
+    var body: some View {
+        List(selection: listSelection) {
+            ForEach(SettingsSection.allCases) { section in
+                Label(
+                    section.navTitle.text(for: language),
+                    systemImage: section.symbolName
+                )
+                .font(.body)
+                .padding(.vertical, 3)
+                .contentShape(Rectangle())
+                .tag(section)
+                .accessibilityLabel(section.navTitle.text(for: language))
+            }
+        }
+        .listStyle(.sidebar)
+        .accessibilityIdentifier("settings.sidebar")
+    }
+}
+
+/// 右侧页头和当前分类内容。搜索覆盖在内容上，不影响左侧导航。
+private struct SettingsDetailPane: View {
+    let runtime: AppRuntime
+    let chrome: HubChromeModel
+
+    private var isSearching: Bool {
+        !chrome.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ZStack(alignment: .topLeading) {
+                VStack(alignment: .leading, spacing: 0) {
+                    SettingsPageHeader(
+                        section: chrome.settingsSection,
+                        language: runtime.language
+                    )
+
+                    page
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+
+                if isSearching {
+                    SettingsSearchResults(chrome: chrome, language: runtime.language) { hit in
+                        chrome.reveal(hit)
+                    }
+                    .frame(maxWidth: 620, alignment: .leading)
+                    .padding(SettingsWindowMetrics.overlayPadding)
+                    .zIndex(1)
+                }
+            }
+            .environment(\.highlightedSettingsRow, chrome.highlightedRowID)
+            .onChange(of: chrome.revealCount) { _, _ in
+                guard let target = chrome.scrollTarget else { return }
+                DispatchQueue.main.async {
+                    proxy.scrollTo(target, anchor: .center)
+                }
+            }
+            .onAppear {
+                guard chrome.highlightedRowID != nil, let target = chrome.scrollTarget else { return }
+                DispatchQueue.main.async {
+                    proxy.scrollTo(target, anchor: .center)
+                }
+            }
+            .accessibilityIdentifier("settings.page.\(chrome.settingsSection.rawValue)")
+        }
+    }
+
+    @ViewBuilder
+    private var page: some View {
+        switch chrome.settingsSection {
+        case .general:
+            GeneralPage(runtime: runtime)
+        case .workbench:
+            WorkbenchPage(runtime: runtime)
+        case .clipboard:
+            ClipboardPage(runtime: runtime)
+        case .assistant:
+            AssistantPage(runtime: runtime)
+        case .updatesAbout:
+            UpdatesAboutPage(runtime: runtime)
+        }
+    }
+}
+
+struct SettingsPageHeader: View {
+    let section: SettingsSection
+    let language: AppLanguage
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: MacTheme.space2) {
+            Text(section.pageTitle.text(for: language))
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundStyle(MacTheme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+
+            Text(section.pageSummary.text(for: language))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, MacTheme.space6)
+        .padding(.top, MacTheme.space5)
+        .padding(.bottom, MacTheme.space2)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
 /// AppKit 搜索框避免 macOS 工具栏同时显示系统搜索标签。
-private struct SettingsSearchField: NSViewRepresentable {
+struct SettingsSearchField: NSViewRepresentable {
     @Binding var text: String
     let placeholder: String
 
@@ -172,51 +268,9 @@ private struct SettingsSearchField: NSViewRepresentable {
     }
 }
 
-/// 单个设置分页。搜索结果显示在当前分页上方。
-private struct CovioSettingsPane<Content: View>: View {
-    let runtime: AppRuntime
-    let section: SettingsSection
-    let chrome: HubChromeModel
-    @ViewBuilder var content: Content
-
-    private var isSearching: Bool {
-        !chrome.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    var body: some View {
-        ScrollViewReader { proxy in
-            ZStack(alignment: .topLeading) {
-                content
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                if isSearching {
-                    SettingsSearchResults(chrome: chrome, language: runtime.language) { hit in
-                        chrome.reveal(hit)
-                    }
-                    .frame(maxWidth: 620, alignment: .leading)
-                    .padding(SettingsWindowMetrics.overlayPadding)
-                    .zIndex(1)
-                }
-            }
-            .environment(\.highlightedSettingsRow, chrome.highlightedRowID)
-            .onChange(of: chrome.revealCount) { _, _ in
-                guard let target = chrome.scrollTarget else { return }
-                DispatchQueue.main.async {
-                    proxy.scrollTo(target, anchor: .center)
-                }
-            }
-            .onAppear {
-                guard chrome.highlightedRowID != nil, let target = chrome.scrollTarget else { return }
-                DispatchQueue.main.async {
-                    proxy.scrollTo(target, anchor: .center)
-                }
-            }
-        }
-    }
-}
-
 enum SettingsWindowMetrics {
     static let contentSize = NSSize(width: 900, height: 640)
+    static let sidebarWidth: CGFloat = 196
     static let overlayPadding: CGFloat = MacTheme.space6
     static let identifier = NSUserInterfaceItemIdentifier("CovioSettingsWindow")
 }

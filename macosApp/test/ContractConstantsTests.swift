@@ -422,13 +422,13 @@ final class MacThemeTests: XCTestCase {
     }
 }
 
-/// 设置页的六个分节。
+/// 设置窗口的五个长期分类。
 final class SettingsSectionTests: XCTestCase {
-    /// 分节数量与顺序来自合同的 `copy/nav/*`。
+    /// 分类数量与顺序来自合同的 `copy/settings/nav/*`。
     func testSectionsMatchTheContractNavOrder() {
         XCTAssertEqual(
             SettingsSection.allCases.map(\.rawValue),
-            ["overview", "battery", "idle", "clipboard", "assistant", "general"]
+            ["general", "workbench", "clipboard", "assistant", "updates-about"]
         )
     }
 
