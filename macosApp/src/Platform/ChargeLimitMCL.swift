@@ -258,20 +258,20 @@ final class ChargeLimitMCLController: ChargeLimitBackend, @unchecked Sendable {
     private let lock = NSLock()
     private let supportedTargetPercent = 40...100
     private let powerUIMinimum = 80
-    private let directReadbackTimeout: TimeInterval
+    private let powerUIReadbackTimeout: TimeInterval
 
     init(
         preferences: ChargeLimitPreferenceStore = CFPreferencesChargeLimitPreferenceStore(),
         stateStore: ChargeLimitStateStore,
         powerUI: PowerUIChargeReading = SystemPowerUIChargeClient(),
         systemTarget: ChargeLimitSystemTargetReading = PmsetChargeLimitSystemTargetReader(),
-        directReadbackTimeout: TimeInterval = 4
+        powerUIReadbackTimeout: TimeInterval = 4
     ) {
         self.preferences = preferences
         self.stateStore = stateStore
         self.powerUI = powerUI
         self.systemTarget = systemTarget
-        self.directReadbackTimeout = max(0, directReadbackTimeout)
+        self.powerUIReadbackTimeout = max(0, powerUIReadbackTimeout)
     }
 
     /// 运行时探测系统接口。接口缺失或报告不支持时，策略不得写入。
@@ -450,12 +450,16 @@ final class ChargeLimitMCLController: ChargeLimitBackend, @unchecked Sendable {
             return false
         }
 
-        return waitForPowerUITarget(targetPercent)
+        // The synchronized preference readback is the durable acceptance point for
+        // targets below 80%. PowerUI and powerd can keep reporting the old target until
+        // the next charge step. The runtime owns that pending state and will converge
+        // asynchronously, so an immediate and stale PowerUI read must not roll it back.
+        return true
     }
 
-    /// PowerUI 先确认写入。powerd 可能等到下一个 1% 步进才执行。
+    /// 原生 MCL 写入由 PowerUI 即时确认。低档位直接偏好路径不走这里。
     private func waitForPowerUITarget(_ targetPercent: Int) -> Bool {
-        let deadline = Date().addingTimeInterval(directReadbackTimeout)
+        let deadline = Date().addingTimeInterval(powerUIReadbackTimeout)
         repeat {
             if powerUI.isMCLEnabled() == true,
                powerUI.currentLimit() == targetPercent {
