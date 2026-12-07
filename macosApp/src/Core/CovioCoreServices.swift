@@ -1060,6 +1060,14 @@ final class ChargeLimitPolicy: @unchecked Sendable {
         return (value["percent"] as? NSNumber)?.int32Value ?? CHARGE_LIMIT_MIN_RESUME_PERCENT
     }
 
+    func activeDischargeRestartThreshold(upperLimitPercent: Int32) -> Int32 {
+        guard let value = try? CovioCoreRuntime.shared.call(
+            "chargeLimit.activeDischargeRestartThreshold",
+            payload: ["upperLimitPercent": upperLimitPercent]
+        ) as? [String: Any] else { return 100 }
+        return (value["percent"] as? NSNumber)?.int32Value ?? 100
+    }
+
     func evaluate(
         observation: ChargeLimitObservation,
         previous: ChargeLimitPolicyState = ChargeLimitPolicyState()

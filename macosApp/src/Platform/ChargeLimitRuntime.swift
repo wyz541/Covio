@@ -319,8 +319,17 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
         let keepChieWhileChargingAtLimit = targetNeedsRepair &&
             currentPercent == state.userLimitPercent &&
             reading.isCharging
+        let activeDischargeRestartThreshold = Int(
+            ChargeLimitPolicy.shared.activeDischargeRestartThreshold(
+                upperLimitPercent: Int32(state.userLimitPercent)
+            )
+        )
+        let mayStartActiveDischarge = explicitUserRequest || alreadyEngaged ||
+            currentPercent >= activeDischargeRestartThreshold
         let wantsActiveDischarge = state.activeDischargeEnabled == true && (
-            (currentPercent > state.userLimitPercent && (reading.adapterConnected || alreadyEngaged)) ||
+            (currentPercent > state.userLimitPercent &&
+                mayStartActiveDischarge &&
+                (reading.adapterConnected || alreadyEngaged)) ||
                 keepChieWhileChargingAtLimit
         )
         let releasedActiveDischarge = state.activeDischargeEnabled == true &&
@@ -403,7 +412,8 @@ final class ChargeLimitRuntimeController: ChargeLimitRuntimeControlling, @unchec
             writePending: hasPendingTarget,
             bypassEngaged: reading.bypassEngaged,
             activeDischargeEnabled: state.activeDischargeEnabled ?? false,
-            activelyDischarging: reading.activelyDischarging
+            activelyDischarging: reading.activelyDischarging,
+            activeDischargeStartAllowed: mayStartActiveDischarge
         )
         let decision = ChargeLimitPolicy.shared.evaluate(
             observation: observation,

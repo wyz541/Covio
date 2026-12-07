@@ -4,8 +4,9 @@
 //! capability behavior.
 
 use covio_core::charge_limit::{
-    ChargeLimitObservation, ChargeLimitPolicyState, evaluate as evaluate_charge_limit,
-    is_valid_upper_limit, normalize_upper_limit, resume_threshold,
+    ChargeLimitObservation, ChargeLimitPolicyState, active_discharge_restart_threshold,
+    evaluate as evaluate_charge_limit, is_valid_upper_limit, normalize_upper_limit,
+    resume_threshold,
 };
 use covio_core::clipboard::{
     ClipItem, ClipPolicy, ClipboardState, ClipboardStore, capture_text, classify, next_paste,
@@ -686,6 +687,15 @@ impl AppCore {
                     .and_then(Value::as_i64)
                     .ok_or_else(|| "upperLimitPercent must be an integer".to_owned())?;
                 Ok(json!({"percent": resume_threshold(percent as i32)}))
+            }
+            "chargeLimit.activeDischargeRestartThreshold" => {
+                let percent = payload
+                    .get("upperLimitPercent")
+                    .and_then(Value::as_i64)
+                    .ok_or_else(|| "upperLimitPercent must be an integer".to_owned())?;
+                Ok(json!({
+                    "percent": active_discharge_restart_threshold(percent as i32)
+                }))
             }
             "chargeLimit.evaluate" => {
                 let observation: ChargeLimitObservation = decode_field(payload, "observation")?;

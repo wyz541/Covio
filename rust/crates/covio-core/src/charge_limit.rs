@@ -10,6 +10,8 @@ pub const CHARGE_LIMIT_MAX_PERCENT: i32 = 100;
 pub const CHARGE_LIMIT_STEP_PERCENT: i32 = 5;
 /// Hysteresis from the limit back to charging.
 pub const CHARGE_LIMIT_HYSTERESIS_PERCENT: i32 = 5;
+/// Hysteresis required before active discharge may start a new cycle.
+pub const ACTIVE_DISCHARGE_RESTART_HYSTERESIS_PERCENT: i32 = 2;
 /// Lowest resume threshold.
 pub const CHARGE_LIMIT_MIN_RESUME_PERCENT: i32 = 35;
 /// Default charge limit.
@@ -129,6 +131,9 @@ pub struct ChargeLimitObservation {
     /// Active discharge running.
     #[serde(default)]
     pub actively_discharging: bool,
+    /// The user just applied this limit, so one immediate active discharge cycle is allowed.
+    #[serde(default)]
+    pub active_discharge_start_allowed: bool,
 }
 
 const fn default_true() -> bool {
@@ -189,6 +194,17 @@ pub const fn resume_threshold(upper_limit_percent: i32) -> i32 {
         candidate
     } else {
         CHARGE_LIMIT_MIN_RESUME_PERCENT
+    }
+}
+
+/// Returns the upper-limit offset required to restart active discharge.
+#[must_use]
+pub const fn active_discharge_restart_threshold(upper_limit_percent: i32) -> i32 {
+    let candidate = upper_limit_percent + ACTIVE_DISCHARGE_RESTART_HYSTERESIS_PERCENT;
+    if candidate < CHARGE_LIMIT_MAX_PERCENT {
+        candidate
+    } else {
+        CHARGE_LIMIT_MAX_PERCENT
     }
 }
 
@@ -342,15 +358,20 @@ pub fn evaluate(
             None,
         )
     } else if current > upper {
+        let restart_threshold = active_discharge_restart_threshold(upper);
+        let may_start_active_discharge =
+            observation.active_discharge_start_allowed || current >= restart_threshold;
         let target = if observation.active_discharge_enabled {
             upper
         } else {
             current
         };
-        let phase = if observation.active_discharge_enabled {
+        let phase = if observation.active_discharge_enabled && may_start_active_discharge {
             ChargeLimitPhase::Discharging
         } else if observation.actively_discharging {
             ChargeLimitPhase::StoppingDischarge
+        } else if observation.active_discharge_enabled {
+            ChargeLimitPhase::Holding
         } else {
             ChargeLimitPhase::AboveLimit
         };
@@ -442,6 +463,7 @@ mod tests {
             bypass_engaged: false,
             active_discharge_enabled: false,
             actively_discharging: false,
+            active_discharge_start_allowed: false,
         }
     }
 
@@ -453,6 +475,44 @@ mod tests {
         assert_eq!(normalize_upper_limit(79), 70);
         assert_eq!(resume_threshold(40), 35);
         assert_eq!(resume_threshold(70), 65);
+        assert_eq!(active_discharge_restart_threshold(40), 42);
+        assert_eq!(active_discharge_restart_threshold(45), 47);
+        assert_eq!(active_discharge_restart_threshold(99), 100);
+    }
+
+    #[test]
+    fn active_discharge_restart_uses_an_upper_hysteresis() {
+        let mut value = observation(45, 45);
+        value.active_discharge_enabled = true;
+        value.observed_target_percent = Some(45);
+
+        let holding = evaluate(&value, ChargeLimitPolicyState::default());
+        assert_eq!(holding.phase, ChargeLimitPhase::Holding);
+
+        value.current_percent = Some(46);
+        let one_above = evaluate(&value, ChargeLimitPolicyState::default());
+        assert_eq!(one_above.phase, ChargeLimitPhase::Holding);
+        assert_eq!(one_above.action, ChargeLimitAction::None);
+        assert_eq!(one_above.target_percent, Some(45));
+
+        value.current_percent = Some(47);
+        let two_above = evaluate(&value, ChargeLimitPolicyState::default());
+        assert_eq!(two_above.phase, ChargeLimitPhase::Discharging);
+        assert_eq!(two_above.action, ChargeLimitAction::None);
+        assert_eq!(two_above.target_percent, Some(45));
+    }
+
+    #[test]
+    fn explicit_apply_can_start_active_discharge_one_percent_above_the_limit() {
+        let mut value = observation(45, 46);
+        value.active_discharge_enabled = true;
+        value.active_discharge_start_allowed = true;
+        value.observed_target_percent = Some(46);
+
+        let decision = evaluate(&value, ChargeLimitPolicyState::default());
+        assert_eq!(decision.phase, ChargeLimitPhase::Applying);
+        assert_eq!(decision.action, ChargeLimitAction::SetTarget);
+        assert_eq!(decision.target_percent, Some(45));
     }
 
     #[test]

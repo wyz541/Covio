@@ -134,6 +134,33 @@ final class ChargeLimitRuntimeTests: XCTestCase {
         XCTAssertEqual(try runtime.evaluateNow().get().phase, "aboveLimit")
     }
 
+    func testActiveDischargeDoesNotRestartOnePercentAboveTheLimit() throws {
+        let backend = FakeChargeLimitBackend()
+        let reader = FakeChargeLimitPowerReader(reading: reading(current: 46))
+        let runtime = makeRuntime(backend: backend, reader: reader)
+        defer { _ = runtime.restore() }
+
+        _ = try runtime.configure(
+            userLimitPercent: 45,
+            activeDischargeEnabled: true
+        ).get()
+        XCTAssertTrue(activeDischargePort.engaged)
+
+        reader.reading = reading(current: 45)
+        XCTAssertEqual(try runtime.evaluateNow().get().phase, "holding")
+        XCTAssertFalse(activeDischargePort.engaged)
+
+        for percent in [46, 45, 46] {
+            reader.reading = reading(current: percent)
+            XCTAssertEqual(try runtime.evaluateNow().get().phase, "holding")
+            XCTAssertFalse(activeDischargePort.engaged)
+        }
+
+        reader.reading = reading(current: 47)
+        XCTAssertEqual(try runtime.evaluateNow().get().phase, "discharging")
+        XCTAssertTrue(activeDischargePort.engaged)
+    }
+
     func testEngagedChieKeepsActiveDischargeDespiteAdapterVisibility() throws {
         let backend = FakeChargeLimitBackend()
         let reader = FakeChargeLimitPowerReader(reading: reading(current: 79))

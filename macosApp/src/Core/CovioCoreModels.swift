@@ -806,6 +806,7 @@ struct ChargeLimitObservation: Codable, Equatable, Sendable {
     var bypassEngaged: Bool = false
     var activeDischargeEnabled: Bool = false
     var activelyDischarging: Bool = false
+    var activeDischargeStartAllowed: Bool = false
 }
 
 struct ChargeLimitPolicyState: Codable, Equatable, Sendable {

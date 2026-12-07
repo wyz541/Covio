@@ -23,10 +23,11 @@ pub mod version;
 pub mod workspace;
 
 pub use charge_limit::{
-    CHARGE_LIMIT_HYSTERESIS_PERCENT, CHARGE_LIMIT_MAX_PERCENT, CHARGE_LIMIT_MIN_PERCENT,
-    CHARGE_LIMIT_MIN_RESUME_PERCENT, CHARGE_LIMIT_STEP_PERCENT, ChargeLimitAction,
-    ChargeLimitDecision, ChargeLimitObservation, ChargeLimitPhase, ChargeLimitPolicyState,
-    ChargeLimitSupport, evaluate as evaluate_charge_limit,
+    ACTIVE_DISCHARGE_RESTART_HYSTERESIS_PERCENT, CHARGE_LIMIT_HYSTERESIS_PERCENT,
+    CHARGE_LIMIT_MAX_PERCENT, CHARGE_LIMIT_MIN_PERCENT, CHARGE_LIMIT_MIN_RESUME_PERCENT,
+    CHARGE_LIMIT_STEP_PERCENT, ChargeLimitAction, ChargeLimitDecision, ChargeLimitObservation,
+    ChargeLimitPhase, ChargeLimitPolicyState, ChargeLimitSupport,
+    active_discharge_restart_threshold, evaluate as evaluate_charge_limit,
     is_valid_upper_limit as is_valid_charge_limit, normalize_upper_limit as normalize_charge_limit,
     resume_threshold as charge_limit_resume_threshold,
 };

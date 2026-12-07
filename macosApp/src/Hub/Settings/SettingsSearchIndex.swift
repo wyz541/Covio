@@ -52,6 +52,11 @@ enum SettingsSearchIndex {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !needle.isEmpty else { return [] }
 
+        if scope == .workbench,
+           let screenPower = screenPowerHit(needle: needle, language: language) {
+            return [screenPower]
+        }
+
         var hits: [SettingsSearchHit] = []
         for entry in SettingsCatalog.entries {
             guard matches(entry, needle: needle, language: language) else { continue }
@@ -65,10 +70,6 @@ enum SettingsSearchIndex {
             if hits.count == maxResults { break }
         }
 
-        if scope == .workbench, hits.count < maxResults,
-           let screenPower = screenPowerHit(needle: needle, language: language) {
-            hits.append(screenPower)
-        }
         return hits
     }
 

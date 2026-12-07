@@ -256,7 +256,10 @@ final class SettingsSearchIndexTests: XCTestCase {
         XCTAssertGreaterThan(hits.count, 1)
 
         let order = SettingsSection.allCases
-        let indices = hits.compactMap { order.firstIndex(of: $0.section) }
+        let indices = hits.compactMap { hit -> Int? in
+            guard case let .setting(section, _) = hit.destination else { return nil }
+            return order.firstIndex(of: section)
+        }
         XCTAssertEqual(indices, indices.sorted(), "结果没有按分类顺序返回")
     }
 
