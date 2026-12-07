@@ -50,7 +50,7 @@ struct SettingsSearchResults: View {
 
     private func row(_ hit: SettingsSearchHit) -> some View {
         let isSelected = chrome.searchSelectionID == hit.id
-        Button {
+        return Button {
             onSelect(hit)
         } label: {
             HStack(spacing: MacTheme.space2) {
