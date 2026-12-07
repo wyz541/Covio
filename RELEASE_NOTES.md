@@ -1,10 +1,11 @@
-# Covio 0.6.0-internal.36
+# Covio 0.6.0-internal.37
 
-Covio 0.6.0-internal.36 是内测版。
+Covio 0.6.0-internal.37 是内测版。
 本版建立 macOS、Windows 和 iOS 共用的内部测试 Release 身份。
 本版增加 macOS 和 iOS 的二维码配对、发送、接收和设备信息入口。
 本版增加 Rust iroh 单文件传输和目录快照传输。
-本版将 Windows Compose host 的版本改为读取发布清单。
+本版统一 macOS 设置结构，并把屏幕与电源控制收敛到一个入口。
+本版修复充电上限附近的主动放电反复触发。
 三个平台继续使用 Rust core 与平台原生 UI。
 macOS 使用 SwiftUI 和 AppKit。
 Windows 使用 Compose Multiplatform。
@@ -36,31 +37,31 @@ iOS 包含已签名的 arm64 IPA。
 从 `.34` 起，更新器使用当前仓库路径并兼容旧签名清单。
 事务安装 PKG 最多请求 1 次管理员授权。
 
-## 从 0.6.0-internal.35 到 0.6.0-internal.36 的变化
+## 从 0.6.0-internal.35 到 0.6.0-internal.37 的变化
 
-- macOS 文件页增加 Devices 栏。用户可以配对设备、发送文件、启动接收并查看设备信息。
-- iOS 宿主提供 Pair、Send、Receive 和 Devices 页面。
-- Windows Compose host 从 `release/release-manifest.json` 读取版本。Devices 页面显示同一 `clientVersion`。
-- 配对使用二维码和两端确认码。设备身份保存在 Keychain 或 Credential Manager 支持的凭据仓库。
-- 单文件传输提供中断、暂停、恢复、取消、校验和续传状态。
-- 目录传输处理冲突、损坏清单、原子提交和路径安全。
-- 统一 Release 同时校验 macOS、Windows 和 iOS 制品。任一端版本或 commit 不一致时，发布失败。
-- 传输错误显示稳定错误码。存储不足、损坏分块、冲突目录和续传点错误有明确消息。
+- macOS、Windows 和 iOS 使用同一套内部 Release 身份、构建号和 Git commit。
+- 设备页支持二维码配对、发送、接收、设备信息与单文件/目录传输。
+- macOS 增加跨设备文件入口，iOS 和 Windows Compose host 增加对应的设备与传输页面。
+- macOS 设置按长期偏好重新分组，屏幕与电源控制统一到 Monitor 的一个控制面。
+- Workbench 搜索在命中屏幕、电源、睡眠或合盖时只返回唯一的 Screen & Power 入口。
+- 主动放电增加上限侧 `2%` 启动回差。上限为 `45%` 时，`46%` 保持 AC 接入但不充电，`47%` 才重新启动放电；显式应用上限仍可立即放电一次。
+- 低电量上限写入等待 powerd 收敛，不再因 PowerUI 短暂返回旧值而误报失败。
+- 修复状态栏 Hub 打开后立即关闭，以及顶部热区反复切换的问题。
 
 ## 验证
 
 - `bash scripts/test-all.sh`：通过。
-- macOS XCTest：1113 个通过，3 个跳过，0 个失败。
+- macOS XCTest：1137 个测试，1134 个通过，3 个跳过，0 个失败。
 - iOS Simulator XCTest：4 个通过，0 个失败。
-- Rust core、Windows host、Windows Compose、安装事务和发布脚本：通过。
-- macOS C ABI 启动和二维码生成：通过。
-- Windows ↔ iOS、macOS ↔ Windows、macOS ↔ iOS 真机矩阵：发布前执行并补录。
+- Rust core、Windows host、Windows Compose、安装事务、更新服务和发布脚本：通过。
+- 主动放电边界单元与运行时测试覆盖 `45% → 46% → 47%`、显式应用 `46%` 和低侧回差。
+- 本版 PKG 安装后执行 `45% → 46% → 47%` 真机边界复验。
 
 ## 安装
 
 ### macOS
 
-1. 下载 `Covio-0.6.0-internal.36.pkg`。
+1. 下载 `Covio-0.6.0-internal.37.pkg`。
 2. 打开 PKG 并完成 1 次管理员授权。
 3. PKG 完成 app、helper 和 updater 的事务安装。
 4. 打开 `Covio.app`。
@@ -68,17 +69,17 @@ iOS 包含已签名的 arm64 IPA。
 
 ### Windows
 
-1. 下载 `Covio-0.6.0-internal.36-windows-x64-portable.zip` 或 `Covio-0.6.0-internal.36-windows-x64.msi`。
+1. 下载 `Covio-0.6.0-internal.37-windows-x64-portable.zip` 或 `Covio-0.6.0-internal.37-windows-x64.msi`。
 2. 解压 ZIP 后运行 `Covio.exe`，或打开 MSI。
 3. 启动 Covio。
-4. 打开 Devices，确认版本为 `0.6.0-internal.36`。
+4. 打开 Devices，确认版本为 `0.6.0-internal.37`。
 
 ### iOS
 
-1. 下载 `Covio-0.6.0-internal.36-ios-arm64.ipa`。
+1. 下载 `Covio-0.6.0-internal.37-ios-arm64.ipa`。
 2. 使用 Apple Configurator 或 Xcode 的 Devices 窗口安装到已登记 iPhone。
 3. 打开 Covio。
-4. 打开 Devices，确认版本为 `0.6.0-internal.36`。
+4. 打开 Devices，确认版本为 `0.6.0-internal.37`。
 
 **警告：** 此构建使用本地签名。
 macOS Gatekeeper 可能阻止此构建。
