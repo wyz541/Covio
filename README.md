@@ -88,7 +88,7 @@ See [Windows Compose host](docs/design/windows-compose-host.md).
 ## Download (internal test)
 
 Covio is under internal test.
-Covio 0.6.0-internal.36 is the current internal build.
+Covio 0.6.0-internal.37 is the current internal build.
 The unified internal release includes macOS, Windows Compose and iOS artifacts.
 iOS installation requires an Apple-signed IPA and a registered iPhone.
 See [Local iOS validation](docs/process/ios-validation.md) for signing, installation and verification steps.
@@ -110,7 +110,8 @@ Validation results are in `docs/research/installer-size-reduction/validation/`.
 - [iOS signed IPA](https://github.com/wyz541/Covio/releases/download/v0.6.0-internal.36/Covio-0.6.0-internal.36-ios-arm64.ipa)
 - [Release page](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.36)
 - [Checksums](https://github.com/wyz541/Covio/releases/download/v0.6.0-internal.36/checksums.txt)
-- [Covio 0.6.0-internal.33](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.33) is the previous internal test.
+- [Covio 0.6.0-internal.35](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.35) is the previous internal test.
+- [Covio 0.6.0-internal.33](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.33) is an older internal test.
 - [Covio 0.6.0-internal.32](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.32) is an older internal test.
 - [Covio 0.6.0-internal.31](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.31) is an older internal test.
 - [Covio 0.6.0-internal.30](https://github.com/wyz541/Covio/releases/tag/v0.6.0-internal.30) is an older internal test.
@@ -141,7 +142,7 @@ Validation results are in `docs/research/installer-size-reduction/validation/`.
 
 Install steps:
 
-1. Download `Covio-0.6.0-internal.36.pkg`.
+1. Download `Covio-0.6.0-internal.37.pkg`.
 2. Open the PKG and complete one administrator authorization.
 3. Open `Covio.app`.
 4. Open Settings and confirm the automatic update state.

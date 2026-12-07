@@ -1,4 +1,4 @@
-# Covio 0.6.0-internal.36
+# Covio 0.6.0-internal.37
 
 Covio 0.6.0-internal.36 是内测版。
 本版建立 macOS、Windows 和 iOS 共用的内部测试 Release 身份。
@@ -36,25 +36,43 @@ iOS 包含已签名的 arm64 IPA。
 从 `.34` 起，更新器使用当前仓库路径并兼容旧签名清单。
 事务安装 PKG 最多请求 1 次管理员授权。
 
-## 从 0.6.0-internal.35 到 0.6.0-internal.36 的变化
+## 从 0.6.0-internal.35 到 0.6.0-internal.37 的变化
 
-- macOS 文件页增加 Devices 栏。用户可以配对设备、发送文件、启动接收并查看设备信息。
-- iOS 宿主提供 Pair、Send、Receive 和 Devices 页面。
-- Windows Compose host 从 `release/release-manifest.json` 读取版本。Devices 页面显示同一 `clientVersion`。
-- 配对使用二维码和两端确认码。设备身份保存在 Keychain 或 Credential Manager 支持的凭据仓库。
-- 单文件传输提供中断、暂停、恢复、取消、校验和续传状态。
-- 目录传输处理冲突、损坏清单、原子提交和路径安全。
-- 统一 Release 同时校验 macOS、Windows 和 iOS 制品。任一端版本或 commit 不一致时，发布失败。
-- 传输错误显示稳定错误码。存储不足、损坏分块、冲突目录和续传点错误有明确消息。
+<!-- TODO(release): 按用户可见的变化重写本节，然后删除本注释。 -->
+
+- Add active discharge restart hysteresis（#801）
+- Align Windows settings information architecture（#799）
+- Route screen and power search to one control（#798）
+- Consolidate Monitor Power and Screen controls（#796）
+- Refactor Settings around durable categories（#797）
+- Record Settings and Screen & Power architecture（#791）
+- Merge the status item Hub opening fix.（#795）
+- Merge the top-edge hot zone fix.（#792）
+- Accept pending low charge limits while PowerUI lags（#794）
+- Use the workflow diagram as the project workflow（#780）
+- Document iOS release validation（#771）
+- Require agents to follow the product spec（#770）
+- Prepare Covio 0.6.0-internal.36（#768）
+- Add the macOS device transfer host（#767）
+- Add unified internal release assets（#764）
+- Define the cross-platform product specification（#766）
+- Read the Compose version from the release manifest（#762）
+- Keep Compose screenshots above other windows（#758）
+- Add the iOS SwiftUI host vertical slice（#752）
+- Add the Windows Compose host vertical slice（#754）
+- Add bounded local macOS build cache（#755）
+- Restore the local macOS validation gate（#757）
+- Add directory transfer semantics（#750）
+- Add the iroh single-file transfer core（#748）
+- Update the shared design contract for Compose platforms（#746）
+- Add device identity and QR pairing（#747）
+- Add the encrypted credential vault（#745）
+- Generate the C and JNI bridge contracts（#744）
+- Define the cross-platform product direction（#733）
 
 ## 验证
 
-- `bash scripts/test-all.sh`：通过。
-- macOS XCTest：1113 个通过，3 个跳过，0 个失败。
-- iOS Simulator XCTest：4 个通过，0 个失败。
-- Rust core、Windows host、Windows Compose、安装事务和发布脚本：通过。
-- macOS C ABI 启动和二维码生成：通过。
-- Windows ↔ iOS、macOS ↔ Windows、macOS ↔ iOS 真机矩阵：发布前执行并补录。
+<!-- TODO(release): 填写本版的测试结果与真机验收，然后删除本注释。 -->
 
 ## 安装
 
