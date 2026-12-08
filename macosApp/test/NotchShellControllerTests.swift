@@ -106,6 +106,69 @@ final class NotchShellControllerTests: XCTestCase {
         }
     }
 
+    // MARK: - 热区意图
+
+    /// 快速扫过顶部不应创建或显示 Hub。
+    func testQuickHotZonePassDoesNotOpenTheHub() throws {
+        let screen = try XCTUnwrap(NSScreen.main)
+        let hotZone = ScreenGeometry(screen: screen).hotZoneRect
+        var pointer = CGPoint(x: hotZone.midX, y: hotZone.midY)
+        let controller = NotchShellController(pointerLocation: { pointer })
+        controller.start()
+        defer { controller.stop() }
+
+        controller.pointerEnteredHotZone()
+        XCTAssertEqual(controller.state, .hidden)
+        XCTAssertNil(controller.hubPanelFrame)
+
+        pointer = CGPoint(x: hotZone.midX, y: hotZone.minY - 20)
+        controller.pointerExitedHotZone()
+        RunLoop.current.run(until: Date().addingTimeInterval(HubMotion.hotZoneIntentDelay + 0.1))
+
+        XCTAssertEqual(controller.state, .hidden, "时间盒内离开应视为误触")
+        XCTAssertNil(controller.hubPanelFrame)
+        XCTAssertFalse(controller.isHubPanelOnScreen)
+    }
+
+    /// 连续停留达到时间盒后才展开，并且只展开一次。
+    func testHotZoneDwellOpensTheHubOnce() throws {
+        let screen = try XCTUnwrap(NSScreen.main)
+        let hotZone = ScreenGeometry(screen: screen).hotZoneRect
+        let point = CGPoint(x: hotZone.midX, y: hotZone.midY)
+        let controller = NotchShellController(pointerLocation: { point })
+        controller.start()
+        defer { controller.stop() }
+
+        controller.pointerEnteredHotZone()
+        RunLoop.current.run(until: Date().addingTimeInterval(HubMotion.hotZoneIntentDelay * 0.5))
+        XCTAssertEqual(controller.state, .hidden, "时间盒结束前不能展开")
+        XCTAssertNil(controller.hubPanelFrame)
+
+        waitUntil("连续停留后应该展开并进入 ACTIVE") { controller.state == .active }
+        XCTAssertTrue(controller.isHubPanelOnScreen)
+    }
+
+    /// 防抖只拦截进入；已经展开后仍按原有的收起延迟离开。
+    func testDwellOpenedHubStillUsesTheCollapseDelayAfterLeaving() throws {
+        let screen = try XCTUnwrap(NSScreen.main)
+        let hotZone = ScreenGeometry(screen: screen).hotZoneRect
+        var pointer = CGPoint(x: hotZone.midX, y: hotZone.midY)
+        let controller = NotchShellController(pointerLocation: { pointer })
+        controller.start()
+        defer { controller.stop() }
+
+        controller.pointerEnteredHotZone()
+        waitUntil("连续停留后应该展开并进入 ACTIVE") { controller.state == .active }
+
+        pointer = CGPoint(x: hotZone.midX, y: hotZone.minY - 20)
+        controller.pointerExitedHub()
+        XCTAssertEqual(controller.state, .open)
+        XCTAssertTrue(controller.isHubPanelOnScreen, "离开后应先保留原有收起延迟")
+
+        waitUntil("收起延迟结束后应回到 HIDDEN") { controller.state == .hidden }
+        XCTAssertFalse(controller.isHubPanelOnScreen)
+    }
+
     // MARK: - 展开与收起
 
     func testHoverOpensTheHubThenBecomesActive() throws {

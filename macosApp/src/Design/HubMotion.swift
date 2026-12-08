@@ -44,6 +44,10 @@ enum HubMotion {
     /// 指针移出 Hub 后收起的等待时间。
     static let pointerExitCollapseDelay: TimeInterval = ContractMotion.tokenMotionPointerExitCollapse.seconds
 
+    /// 指针在顶部热区连续停留多久才算有意打开。合同没有这枚令牌，
+    /// 取值要短到不影响正常悬停，又要能过滤快速扫过顶边的误触。
+    static let hotZoneIntentDelay: TimeInterval = 0.18
+
     /// 换页签后多久内，指针不再触发切换。
     /// 合同没有这枚令牌，取值按「指针扫过顶栏只切一次」的手感定。
     static let hoverCooldown: TimeInterval = 0.25
