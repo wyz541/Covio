@@ -37,6 +37,7 @@ final class NotchShellController {
     private var machine = HubStateMachine()
     private var hotZonePanels: [HotZonePanel] = []
     private var hubPanel: HubPanel?
+    private var hotZoneIntentTimer: Timer?
     private var expandTimer: Timer?
     private var collapseTimer: Timer?
     private var observers: [NSObjectProtocol] = []
@@ -116,6 +117,7 @@ final class NotchShellController {
             return
         }
         collapseAfterPopoversDismiss = false
+        cancelHotZoneIntentTimer()
         // 菜单栏图标、菜单动作、快捷键和手势都不会把指针移进工作台。
         // 显式入口先把面板展开，等指针真正进入后再恢复自动收起。
         keepOpenUntilPointerEnters = true
@@ -152,6 +154,24 @@ final class NotchShellController {
     /// 指针离开面板。抽成方法是为了让测试能直接驱动这条路径。
     func pointerExitedHub() {
         send(.pointerExitedHub)
+    }
+
+    /// 指针进入顶部热区。短暂经过不能立即展开，只有连续停留达到时间盒才触发。
+    func pointerEnteredHotZone() {
+        guard state == .hidden, hotZoneIntentTimer == nil else { return }
+        hotZoneIntentTimer = schedule(after: HubMotion.hotZoneIntentDelay) { [weak self] in
+            guard let self else { return }
+            self.hotZoneIntentTimer = nil
+            guard self.state == .hidden, self.pointerIsInsideHotZone else { return }
+            self.send(.pointerEnteredHotZone)
+        }
+    }
+
+    /// 指针离开顶部热区。时间盒尚未结束时取消，状态保持 HIDDEN。
+    func pointerExitedHotZone() {
+        cancelHotZoneIntentTimer()
+        guard state == .hover else { return }
+        send(.pointerExitedHotZone)
     }
 
     // MARK: - 状态机
@@ -326,6 +346,15 @@ final class NotchShellController {
             && point.y >= frame.minY && point.y <= frame.maxY
     }
 
+    private var pointerIsInsideHotZone: Bool {
+        let point = pointerLocation()
+        return hotZonePanels.contains { panel in
+            let frame = panel.frame
+            return point.x >= frame.minX && point.x <= frame.maxX
+                && point.y >= frame.minY && point.y <= frame.maxY
+        }
+    }
+
     /// 热区报的「离开」要不要转给状态机。
     ///
     /// 挂帘面板一露出来就盖住热区：面板是 960 × 547，热区只是刘海那一条
@@ -355,6 +384,11 @@ final class NotchShellController {
         }
     }
 
+    private func cancelHotZoneIntentTimer() {
+        hotZoneIntentTimer?.invalidate()
+        hotZoneIntentTimer = nil
+    }
+
     private func cancelExpandTimer() {
         expandTimer?.invalidate()
         expandTimer = nil
@@ -366,6 +400,7 @@ final class NotchShellController {
     }
 
     private func cancelTimers() {
+        cancelHotZoneIntentTimer()
         cancelExpandTimer()
         cancelCollapseTimer()
     }
@@ -422,13 +457,14 @@ final class NotchShellController {
 
     /// 重建热区面板。显示器变化与全屏 Space 切换时调用。
     private func rebuildHotZones() {
+        cancelHotZoneIntentTimer()
         discardHotZonePanels()
 
         for screen in NSScreen.screens {
             let geometry = ScreenGeometry(screen: screen)
             let panel = HotZonePanel(rect: geometry.hotZoneRect)
             let host = PointerTrackingView(frame: .zero)
-            host.onPointerEnter = { [weak self] in self?.send(.pointerEnteredHotZone) }
+            host.onPointerEnter = { [weak self] in self?.pointerEnteredHotZone() }
             host.onPointerExit = { [weak self] in
                 guard let self else { return }
                 // 面板盖住热区时那次「离开」是假的，别让它把面板收回去。
@@ -437,7 +473,7 @@ final class NotchShellController {
                     pointerInsideHub: self.pointerIsInsideHubPanel
                 )
                 guard report else { return }
-                self.send(.pointerExitedHotZone)
+                self.pointerExitedHotZone()
             }
             panel.contentView = host
             panel.orderFrontRegardless()
